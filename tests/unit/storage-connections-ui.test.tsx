@@ -30,23 +30,28 @@ function panel(over: Partial<StorageConnectionsPanelProps> = {}) {
 }
 
 describe('Connections page (UX-101)', () => {
-  it('shows Local Disk as built in and one Connect for each optional provider', () => {
+  it('shows Local, Network and Cloud Storage categories with Local Disk built in and Connect for each optional provider', () => {
     const props = panel();
+    expect(screen.getByRole('heading', { name: 'Local Storage' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Network Storage' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Cloud Storage' })).toBeTruthy();
+    expect(screen.queryByText('Default storage')).toBeNull();
+    expect(screen.queryByText('Additional storage')).toBeNull();
     const disk = within(screen.getByTestId('storage-local-disk'));
     expect(disk.getByText('Connected')).toBeTruthy();
     expect(disk.queryByRole('button')).toBeNull();
     const buttons = screen.getAllByRole('button');
     expect(buttons.map((b) => b.textContent)).toEqual(['Connect', 'Connect', 'Connect', 'Connect']);
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Connect Network Storage', 'Connect Google Drive', 'Connect Microsoft OneDrive', 'Connect Dropbox']);
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Connect NAS / Network Storage', 'Connect Google Drive', 'Connect Microsoft OneDrive', 'Connect Dropbox']);
     fireEvent.click(buttons[0]!);
     expect(props.onConnect).toHaveBeenCalledWith('nas');
   });
 
-  it('never claims a connected disk in a browser', () => {
-    panel({ isDesktop: false, overview: null });
+  it('never claims a connected disk in a browser and shows Open Desktop App when configured', () => {
+    panel({ isDesktop: false, overview: null, desktopAppLink: 'creativeworkos://open/org-settings/connections' });
     expect(screen.queryByText('Connected')).toBeNull();
-    expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.getByTestId('storage-local-disk').textContent).toContain('Local Disk is built into the installed desktop app on your computer');
+    expect(screen.getByTestId('open-desktop-local').textContent).toBe('Open Desktop App');
+    expect(screen.getByTestId('storage-local-disk').textContent).toContain('Requires the desktop application');
   });
 
   it('shows why a connection was refused beside its provider', async () => {
@@ -64,8 +69,7 @@ describe('Connections page (UX-101)', () => {
     expect(within(screen.getByTestId('storage-location-n2')).getByText('Not reachable')).toBeTruthy();
     fireEvent.click(within(screen.getByTestId('storage-location-n2')).getByText('Reconnect'));
     await waitFor(() => expect(props.onReconnect).toHaveBeenCalledWith('n2'));
-    await waitFor(() => fireEvent.click(screen.getByRole('button', { name: 'Actions for Office server' })));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Disconnect' }));
+    await waitFor(() => fireEvent.click(within(screen.getByTestId('storage-location-n1')).getByRole('button', { name: 'Disconnect' })));
     expect(props.onDisconnect).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('dialog', { name: 'Disconnect Office server?' });
     expect(dialog.textContent).toContain('Projects already on it keep working');

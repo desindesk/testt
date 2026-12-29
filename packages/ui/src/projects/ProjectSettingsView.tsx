@@ -307,9 +307,9 @@ export const ProjectSettingsView: React.FC<ProjectSettingsViewProps> = ({
         )}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {onOpenOriginalLocation ? (
-            <Tooltip title={hasDesktopCompanion ? 'Open the Project folder in your file manager' : 'Open in desktop app or copy path'}>
+            <Tooltip title={hasDesktopCompanion ? 'Show the Project folder in your file manager' : 'Open in desktop app or copy path'}>
               <Button variant="secondary" data-testid="project-settings-open-location" onClick={() => void onOpenOriginalLocation()}>
-                <OpenFolderIcon size={14} /> Open Original Location
+                <OpenFolderIcon size={14} /> Show Source Location
               </Button>
             </Tooltip>
           ) : null}

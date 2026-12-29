@@ -5,7 +5,7 @@ import { ImageAssetPicker } from '../components/ImageAssetPicker';
 import { StatusPill, TextField } from '../components/InputsAndPills';
 import { Facts, StructuredFormWrapper } from '../components/StructureAndForms';
 import { showToast } from '../components/Toast';
-import { Input } from 'antd';
+import { Input, Switch } from 'antd';
 
 export interface OrgStageConfigItem {
   id?: string;
@@ -28,11 +28,161 @@ export interface OrgManagedConnectionItem {
 export interface OrgGeneralSettingsData {
   displayName: string;
   logoUrl: string | null;
+  showOrgNameOnHome?: boolean;
   website: string;
   contactEmail: string;
   phoneNumber: string;
   address: string;
 }
+
+export interface OrgSettingsBrandingPanelProps {
+  orgName: string;
+  orgLogoUrl?: string | null;
+  showOrgNameOnHome?: boolean;
+  generalSettings?: OrgGeneralSettingsData | null;
+  orgLifecycle: 'active' | 'restricted' | 'pending_deletion' | 'deleted';
+  isOffline: boolean;
+  previewUserName?: string | null;
+  onSaveGeneralInfo?: (payload: OrgGeneralSettingsData) => Promise<void>;
+}
+
+/**
+ * Organisation Settings -> Branding panel:
+ * Manages Organisation Logo (Upload / Change / Remove), displays registered Organisation Name,
+ * toggles whether Organisation Name appears on Home (organisation-wide, default OFF),
+ * and shows a live Home Page Branding Preview.
+ */
+export const OrgSettingsBrandingPanel: React.FC<OrgSettingsBrandingPanelProps> = ({
+  orgName,
+  orgLogoUrl = null,
+  showOrgNameOnHome = false,
+  generalSettings = null,
+  orgLifecycle,
+  isOffline,
+  previewUserName,
+  onSaveGeneralInfo
+}) => {
+  const effectiveLogoUrl = generalSettings?.logoUrl ?? orgLogoUrl ?? null;
+  const effectiveShowName = generalSettings?.showOrgNameOnHome ?? showOrgNameOnHome ?? false;
+  const [savingToggle, setSavingToggle] = useState(false);
+  const [toggleError, setToggleError] = useState<string | null>(null);
+  const [logoPreviewFailed, setLogoPreviewFailed] = useState(false);
+
+  useEffect(() => {
+    setLogoPreviewFailed(false);
+  }, [effectiveLogoUrl]);
+
+  const canWrite = orgLifecycle === 'active' && !isOffline && Boolean(onSaveGeneralInfo);
+  const displayOrgName = (generalSettings?.displayName?.trim() || orgName || 'Creative Work OS').trim();
+  const sampleFirstName = (previewUserName ?? '').trim().split(/\s+/)[0] || 'there';
+
+  const handleSaveLogo = async (nextLogoUrl: string | null) => {
+    if (!onSaveGeneralInfo) return;
+    await onSaveGeneralInfo({
+      displayName: displayOrgName,
+      logoUrl: nextLogoUrl,
+      showOrgNameOnHome: effectiveShowName,
+      website: generalSettings?.website ?? '',
+      contactEmail: generalSettings?.contactEmail ?? '',
+      phoneNumber: generalSettings?.phoneNumber ?? '',
+      address: generalSettings?.address ?? ''
+    });
+  };
+
+  const handleToggleShowName = async (checked: boolean) => {
+    if (!canWrite || savingToggle || !onSaveGeneralInfo) return;
+    setSavingToggle(true);
+    setToggleError(null);
+    try {
+      await onSaveGeneralInfo({
+        displayName: displayOrgName,
+        logoUrl: effectiveLogoUrl,
+        showOrgNameOnHome: checked,
+        website: generalSettings?.website ?? '',
+        contactEmail: generalSettings?.contactEmail ?? '',
+        phoneNumber: generalSettings?.phoneNumber ?? '',
+        address: generalSettings?.address ?? ''
+      });
+      showToast(checked ? 'Organisation name will appear on Home.' : 'Organisation name hidden on Home.');
+    } catch (err) {
+      setToggleError(err instanceof Error ? err.message : 'Unable to save branding preference. Try again.');
+    } finally {
+      setSavingToggle(false);
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }} data-testid="org-settings-branding-panel">
+      <section className="cw-settings-card" data-testid="org-branding-logo-section">
+        <ImageAssetPicker
+          kind="logo"
+          label="Organisation Logo"
+          currentUrl={effectiveLogoUrl}
+          canEdit={canWrite}
+          emptyHint="Upload a PNG, JPEG, or WebP logo. Displayed at 80 × 80 px on the Home page while preserving its aspect ratio."
+          testIdPrefix="org-branding-logo"
+          onSave={handleSaveLogo}
+        />
+      </section>
+
+      <section className="cw-settings-card" data-testid="org-branding-name-section">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <span className="cw-quiet">Organisation Name</span>
+          <div data-testid="org-branding-org-name" style={{ fontSize: 16, fontWeight: 600, color: 'var(--cw-text-primary)', overflowWrap: 'anywhere' }}>
+            {displayOrgName}
+          </div>
+        </div>
+        <div className="cw-branding-toggle-row">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+            <label htmlFor="cw-show-org-name-on-home" style={{ fontSize: 14, fontWeight: 500, color: 'var(--cw-text-primary)', cursor: canWrite ? 'pointer' : 'default' }}>
+              Show Organisation Name on Home
+            </label>
+            <span className="cw-quiet" style={{ fontSize: 12 }}>
+              Organisation-wide setting. When turned on, everyone in {displayOrgName} sees the organisation name directly below the logo on Home.
+            </span>
+          </div>
+          <Switch
+            id="cw-show-org-name-on-home"
+            data-testid="org-show-name-on-home-toggle"
+            checked={effectiveShowName}
+            loading={savingToggle}
+            disabled={!canWrite || savingToggle}
+            onChange={(checked) => void handleToggleShowName(checked)}
+          />
+        </div>
+        {toggleError ? <p role="alert" className="cw-error-text">{toggleError}</p> : null}
+      </section>
+
+      <section className="cw-settings-card" data-testid="org-branding-preview">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <strong style={{ fontSize: 14, color: 'var(--cw-text-primary)' }}>Home Page Branding Preview</strong>
+          <span className="cw-quiet" style={{ fontSize: 12 }}>Live preview of how your organisation branding appears above the Home greeting.</span>
+        </div>
+        <div className="cw-branding-preview-stage">
+          <div className="cw-home-head">
+            {(effectiveLogoUrl && !logoPreviewFailed) || effectiveShowName ? (
+              <div className="cw-home-org-brand">
+                {effectiveLogoUrl && !logoPreviewFailed ? (
+                  <img
+                    src={effectiveLogoUrl}
+                    alt={`${displayOrgName} logo`}
+                    data-testid="org-branding-preview-logo"
+                    className="cw-home-org-logo"
+                    onError={() => setLogoPreviewFailed(true)}
+                  />
+                ) : null}
+                {effectiveShowName ? (
+                  <p className="cw-home-org" data-testid="org-branding-preview-name">{displayOrgName}</p>
+                ) : null}
+              </div>
+            ) : null}
+            <div className="cw-branding-preview-greeting">Good afternoon, {sampleFirstName}.</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+};
 
 export interface OrgSettingsGeneralPanelProps {
   orgName: string;

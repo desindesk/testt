@@ -27,7 +27,7 @@ const PAGES = {
   teams: { icon: MeetingsIcon, title: 'Teams', text: 'People who work together. A Team can be added to a Project in one step.' },
   contacts: { icon: place('contacts'), title: 'Contacts', text: 'Clients, consultants and suppliers of your studio.', command: 'goContacts' },
   org_settings: { icon: place('org_settings'), title: 'Organisation Settings', text: 'Studio details, storage and subscription.', command: 'goSettings' },
-  storage: { icon: place('storage'), title: 'Storage', text: 'Where the files of the studio are.' },
+  storage: { icon: place('storage'), title: 'Storage & Connection', text: 'Where the files of the studio are.' },
   notifications: { icon: place('notifications'), title: 'Notifications', text: 'What changed for you.', command: 'openNotifications' },
   settings: { icon: place('settings'), title: 'Settings', text: 'Your own preferences.' },
   help: { icon: place('help'), title: 'Help & Guides', text: 'Short answers, by subject.' },
@@ -68,7 +68,8 @@ const PAGES = {
   'settings-notifications': { icon: Bell, title: 'Notifications', text: 'What tells you something, and how.' },
   'settings-shortcuts': { icon: KeyboardIcon, title: 'Keyboard shortcuts', text: 'The key for each command. You can change them.' },
   'settings-org-general': { icon: OrganisationIcon, title: 'Studio details', text: 'The name, the logo and the Stages of your studio.' },
-  'settings-org-connections': { icon: StorageIcon, title: 'Storage', text: 'Where the files of the studio are.' },
+  'settings-org-branding': { icon: OrganisationIcon, title: 'Branding', text: 'Organisation logo, name display on Home, and live preview.' },
+  'settings-org-connections': { icon: StorageIcon, title: 'Storage', text: 'Local, Network and Cloud storage connected to this studio.' },
   'settings-org-billing': { icon: BillingIcon, title: 'Subscription & Billing', text: 'Your plan, your payments and how much AI is used.' },
   'settings-org-management': { icon: MeetingsIcon, title: 'Ownership', text: 'Who owns the studio, and deleting it.' },
   'settings-help': { icon: InfoIcon, title: 'Help & Guides', text: 'Short answers, by subject.' }

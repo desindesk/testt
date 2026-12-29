@@ -12,8 +12,9 @@ import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
 import { SidePanel } from '../components/SidePanel';
 import { showToast } from '../components/Toast';
 import { useRemembered } from '../components/useRemembered';
-import { ArchiveIcon, ChatIcon } from '../components/Icons';
+import { ChatIcon } from '../components/Icons';
 import { useRowKeys } from '../components/useRowKeys';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { ContextualState, Facts, StructuredFormWrapper, Tabs } from '../components/StructureAndForms';
 import {
   ActiveMemberItem,
@@ -28,7 +29,7 @@ import {
   TeamImpactSummaryView
 } from './PeopleTypes';
 import { BILLING_BAND_NAMES, evaluateBillingBand } from '@cwos/domain';
-import { Button as AntButton, Checkbox, Select, Tooltip } from 'antd';
+import { Button as AntButton, Checkbox, Select } from 'antd';
 
 const roleName = (m: { role: string; isPrimaryOwner: boolean }) => (m.isPrimaryOwner ? 'Primary Owner' : m.role === 'owner' ? 'Owner' : m.role === 'admin' ? 'Admin' : 'Member');
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
@@ -535,33 +536,29 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
     <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
       {mainTab === 'manage' && isAdminOrOwner ? (
         <PageHead title="Manage Members" note={<>Invitations, roles and former Members. <LearnMore topic="invite_people" about="inviting people" /></>}
-          primaryAction={<Button variant="primary" data-testid="open-invite-member-btn" disabled={isOffline} onClick={openInvite}>+ Invite Member</Button>}>
+          tools={<Button variant="primary" data-testid="open-invite-member-btn" disabled={isOffline} onClick={openInvite}>+ Invite Member</Button>}>
           <Tabs ariaLabel="Manage Members sections" items={[{ id: 'members', label: 'Members', about: 'members' }, { id: 'invitations', label: 'Invitations', about: 'invitations' }, { id: 'former', label: 'Former Members', about: 'former' }]}
             activeId={manageSubTab} onSelect={(id) => setManageSubTab(id as 'members' | 'invitations' | 'former')} />
         </PageHead>
       ) : (
         <PageHead title="People" about={mainTab === 'teams' ? 'teams' : 'people'}
-          primaryAction={isAdminOrOwner ? (
+          tools={isAdminOrOwner ? (
             mainTab === 'teams'
               ? <Button variant="primary" data-testid="new-team-btn" disabled={isOffline || isRestricted} onClick={() => { setErrorBanner(null); setNewTeamName(''); setNewTeamOpen(true); }}>+ New Team</Button>
               : <Button variant="primary" data-testid="invite-member-btn" disabled={isOffline} onClick={openInvite}>+ Invite Member</Button>
           ) : null}
-          archiveControl={mainTab === 'teams' ? (
-            <Tooltip title={showArchivedTeams ? 'Viewing archived Teams' : 'Archived Teams'}>
-              <AntButton
-                type="text"
-                className={showArchivedTeams ? 'cw-toolbar-icon-btn cw-toolbar-icon-active' : 'cw-toolbar-icon-btn'}
-                aria-label="Archived Teams"
-                aria-pressed={showArchivedTeams}
-                data-testid="toggle-archived-teams-btn"
-                icon={<ArchiveIcon size={16} />}
-                onClick={() => { setSelectedTeamId(null); setShowArchivedTeams((prev) => !prev); }}
-              />
-            </Tooltip>
-          ) : undefined}
-          secondaryTools={isAdminOrOwner ? (
-            <Button variant="secondary" data-testid="manage-members-btn" onClick={() => { setManageSubTab('members'); setManageSearch(''); setMainTab('manage'); }}>Manage Members</Button>
-          ) : undefined}>
+          secondaryTools={(isAdminOrOwner || mainTab === 'teams') ? (
+            <>
+              {mainTab === 'teams' ? (
+                <SegmentedControl mode="group" ariaLabel="Teams lifecycle filter" value={showArchivedTeams ? 'archived' : 'active'}
+                  onChange={(next) => { setSelectedTeamId(null); setShowArchivedTeams(next === 'archived'); }}
+                  options={[{ id: 'active', label: 'Active' }, { id: 'archived', label: 'Archived', testId: 'toggle-archived-teams-btn' }]} />
+              ) : null}
+              {isAdminOrOwner ? (
+                <Button variant="secondary" data-testid="manage-members-btn" onClick={() => { setManageSubTab('members'); setManageSearch(''); setMainTab('manage'); }}>Manage Members</Button>
+              ) : null}
+            </>
+          ) : null}>
           <Tabs ariaLabel="People sections" items={[{ id: 'members', label: 'Members', about: 'members' }, { id: 'teams', label: 'Teams', about: 'teams' }]} activeId={mainTab}
             onSelect={(id) => { setErrorBanner(null); setMainTab(id as 'members' | 'teams'); }} />
         </PageHead>

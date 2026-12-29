@@ -1213,7 +1213,6 @@ export class SyncService {
     }
 
     const sectionId = String(op.payload.sectionId ?? '');
-    const parentSubsectionId = typeof op.payload.parentSubsectionId === 'string' && op.payload.parentSubsectionId ? op.payload.parentSubsectionId : null;
     const name = String(op.payload.name ?? '').trim();
     const sortOrder = typeof op.payload.sortOrder === 'number' ? op.payload.sortOrder : 0;
     if (!sectionId || !name) {
@@ -1222,15 +1221,6 @@ export class SyncService {
         status: 'permanent_validation_failure',
         rejectionCode: 'VALIDATION_ERROR',
         rejectionReason: 'Subsection requires sectionId and nonblank name',
-        requiresQuarantine: false
-      };
-    }
-    if (parentSubsectionId === op.recordId) {
-      return {
-        opId: op.opId,
-        status: 'permanent_validation_failure',
-        rejectionCode: 'VALIDATION_ERROR',
-        rejectionReason: 'A Subsection cannot be nested inside itself',
         requiresQuarantine: false
       };
     }
@@ -1248,30 +1238,6 @@ export class SyncService {
         requiresQuarantine: true
       };
     }
-    if (parentSubsectionId) {
-      const parentCheck = await tx.query<{ id: string; parent_subsection_id: string | null }>(
-        `SELECT id, parent_subsection_id FROM project_subsections WHERE id = $1 AND section_id = $2 AND org_id = $3 AND deleted_at IS NULL`,
-        [parentSubsectionId, sectionId, actor.orgId]
-      );
-      if (parentCheck.rows.length === 0) {
-        return {
-          opId: op.opId,
-          status: 'held_revoked',
-          rejectionCode: 'PARENT_SUBSECTION_DELETED',
-          rejectionReason: 'Parent Subsection does not exist or was deleted',
-          requiresQuarantine: true
-        };
-      }
-      if (parentCheck.rows[0]!.parent_subsection_id !== null) {
-        return {
-          opId: op.opId,
-          status: 'permanent_validation_failure',
-          rejectionCode: 'MAX_HIERARCHY_DEPTH',
-          rejectionReason: 'Subsections can only be nested up to 3 levels (Section → Subsection → Nested Subsection).',
-          requiresQuarantine: false
-        };
-      }
-    }
 
     const existing = await tx.query<{ row_revision: string; deleted_at: string | null }>(
       `SELECT row_revision::text, deleted_at::text FROM project_subsections WHERE id = $1 AND org_id = $2 FOR UPDATE`,
@@ -1279,13 +1245,13 @@ export class SyncService {
     );
     if (existing.rows.length === 0) {
       await tx.query(
-        `INSERT INTO project_subsections (id, org_id, section_id, parent_subsection_id, name, sort_order, row_revision) VALUES ($1, $2, $3, $4, $5, $6, 1)`,
-        [op.recordId, actor.orgId, sectionId, parentSubsectionId, name, sortOrder]
+        `INSERT INTO project_subsections (id, org_id, section_id, name, sort_order, row_revision) VALUES ($1, $2, $3, $4, $5, 1)`,
+        [op.recordId, actor.orgId, sectionId, name, sortOrder]
       );
       await tx.query(
         `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
          VALUES ($1, 'org_shared', 'project_subsection', $2, 1, 'upsert', $3::jsonb)`,
-        [actor.orgId, op.recordId, JSON.stringify({ id: op.recordId, sectionId, parentSubsectionId, name, sortOrder })]
+        [actor.orgId, op.recordId, JSON.stringify({ id: op.recordId, sectionId, name, sortOrder })]
       );
       return { opId: op.opId, status: 'server_accepted', serverRevision: 1, requiresQuarantine: false };
     }
@@ -1302,13 +1268,13 @@ export class SyncService {
     }
     const nextRev = Number(cur.row_revision) + 1;
     await tx.query(
-      `UPDATE project_subsections SET name = $1, parent_subsection_id = $2, sort_order = $3, row_revision = $4, updated_at = now() WHERE id = $5 AND org_id = $6`,
-      [name, parentSubsectionId, sortOrder, nextRev, op.recordId, actor.orgId]
+      `UPDATE project_subsections SET name = $1, sort_order = $2, row_revision = $3, updated_at = now() WHERE id = $4 AND org_id = $5`,
+      [name, sortOrder, nextRev, op.recordId, actor.orgId]
     );
     await tx.query(
       `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
        VALUES ($1, 'org_shared', 'project_subsection', $2, $3, 'upsert', $4::jsonb)`,
-      [actor.orgId, op.recordId, nextRev, JSON.stringify({ id: op.recordId, sectionId, parentSubsectionId, name, sortOrder })]
+      [actor.orgId, op.recordId, nextRev, JSON.stringify({ id: op.recordId, sectionId, name, sortOrder })]
     );
     return { opId: op.opId, status: 'server_accepted', serverRevision: nextRev, requiresQuarantine: false };
   }
@@ -1332,24 +1298,18 @@ export class SyncService {
       };
     }
 
-    const existing = await tx.query<{ section_id: string; parent_subsection_id: string | null; row_revision: string; deleted_at: string | null }>(
-      `SELECT section_id, parent_subsection_id, row_revision::text, deleted_at::text FROM project_subsections WHERE id = $1 AND org_id = $2 FOR UPDATE`,
+    const existing = await tx.query<{ section_id: string; row_revision: string; deleted_at: string | null }>(
+      `SELECT section_id, row_revision::text, deleted_at::text FROM project_subsections WHERE id = $1 AND org_id = $2 FOR UPDATE`,
       [op.recordId, actor.orgId]
     );
     if (existing.rows.length === 0 || existing.rows[0]!.deleted_at !== null) {
       return { opId: op.opId, status: 'server_accepted', serverRevision: op.baseRevision, requiresQuarantine: false };
     }
     const nextRev = Number(existing.rows[0]!.row_revision) + 1;
-    const survivingParent = existing.rows[0]!.parent_subsection_id;
     await tx.query(
-      `UPDATE project_subsections SET parent_subsection_id = NULL, row_revision = row_revision + 1, updated_at = now()
-        WHERE org_id = $1 AND parent_subsection_id = $2 AND deleted_at IS NULL`,
+      `UPDATE projects SET subsection_id = NULL, hierarchy_revision = hierarchy_revision + 1, row_revision = row_revision + 1, updated_at = now()
+        WHERE org_id = $1 AND subsection_id = $2`,
       [actor.orgId, op.recordId]
-    );
-    await tx.query(
-      `UPDATE projects SET subsection_id = $1, hierarchy_revision = hierarchy_revision + 1, row_revision = row_revision + 1, updated_at = now()
-        WHERE org_id = $2 AND subsection_id = $3`,
-      [survivingParent, actor.orgId, op.recordId]
     );
     await tx.query(
       `UPDATE project_subsections SET deleted_at = now(), row_revision = $1, updated_at = now() WHERE id = $2 AND org_id = $3`,
@@ -2375,8 +2335,8 @@ export class SyncService {
          FROM project_sections WHERE org_id = $1 AND deleted_at IS NULL ORDER BY sort_order ASC, name ASC`,
       [actor.orgId]
     );
-    const subRes = await this.db.query<{ id: string; org_id: string; section_id: string; parent_subsection_id: string | null; name: string; sort_order: number; row_revision: string }>(
-      `SELECT id, org_id, section_id, parent_subsection_id, name, sort_order, row_revision::text
+    const subRes = await this.db.query<{ id: string; org_id: string; section_id: string; name: string; sort_order: number; row_revision: string }>(
+      `SELECT id, org_id, section_id, name, sort_order, row_revision::text
          FROM project_subsections WHERE org_id = $1 AND deleted_at IS NULL ORDER BY sort_order ASC, name ASC`,
       [actor.orgId]
     );
@@ -2563,7 +2523,6 @@ export class SyncService {
         id: s.id,
         orgId: s.org_id,
         sectionId: s.section_id,
-        parentSubsectionId: s.parent_subsection_id,
         name: s.name,
         sortOrder: s.sort_order,
         rowRevision: Number(s.row_revision)

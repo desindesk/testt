@@ -146,6 +146,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
         triggerLabel="⋯"
         ariaLabel="Task actions"
         items={[
+          ...recordTools({ kind: 'task', id: task.id, title: task.title }),
           ...(props.onCopyLink
             ? [
                 {
@@ -161,7 +162,6 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
             : []),
           ...pinItem({ kind: 'task', id: task.id, projectId: task.projectId ?? null, label: task.title }),
           ...(props.onAddToBoard && !isOffline ? [{ id: 'board', label: 'Add to Board', onSelect: () => props.onAddToBoard!(task) }] : []),
-          ...recordTools({ kind: 'task', id: task.id, title: task.title }),
           ...(perms.canDelete ? [{ id: 'delete', label: 'Delete Task', danger: true, icon: <DeleteIcon size={14} />, disabled: isOffline, onSelect: props.onDelete }] : [])
         ]}
       />

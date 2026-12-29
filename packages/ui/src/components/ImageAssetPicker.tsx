@@ -157,7 +157,7 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
       ? 'Change Logo'
       : 'Change Photo'
     : kind === 'logo'
-      ? 'Choose Logo'
+      ? 'Upload Logo'
       : 'Choose Photo';
 
   const removeLabel = kind === 'logo' ? 'Remove Logo' : 'Remove Photo';

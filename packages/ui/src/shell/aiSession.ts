@@ -18,6 +18,7 @@ export type AiEvent =
   | { type: 'maximize' }
   | { type: 'dock' }
   | { type: 'minimize' }
+  | { type: 'close' }
   | ({ type: 'resume' } & AiPlace)
   | { type: 'show'; conversationId: string }
   | { type: 'forget'; nextConversationId: string };
@@ -46,6 +47,8 @@ export function aiSessionReducer(session: AiSession, event: AiEvent): AiSession 
       return session.mode === 'floating' || session.mode === 'maximized' ? { ...session, mode: 'docked', back: 'docked' } : session;
     case 'minimize':
       return session.mode === 'closed' || session.mode === 'minimized' ? session : { ...session, mode: 'minimized', back: session.mode };
+    case 'close':
+      return session.mode === 'closed' ? session : { ...session, mode: 'closed' };
     case 'resume':
       return session.mode === 'minimized' ? { ...session, mode: session.back, back: beside(event) } : session;
     case 'show':

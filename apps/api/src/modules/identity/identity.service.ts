@@ -1088,6 +1088,7 @@ export class IdentityService {
       org_name: string;
       authorization_epoch: string;
       logo_url: string | null;
+      show_org_name_on_home: boolean;
       org_lifecycle: OrganisationLifecycle;
       role: OrganisationRole;
       activation_generation: string;
@@ -1100,6 +1101,7 @@ export class IdentityService {
               o.display_name AS org_name,
               o.authorization_epoch::text,
               o.logo_url,
+              o.show_org_name_on_home,
               o.lifecycle AS org_lifecycle,
               m.role,
               m.activation_generation::text,
@@ -1119,6 +1121,7 @@ export class IdentityService {
           orgId: activeRow.org_id,
           orgName: activeRow.org_name,
           orgLogoUrl: activeRow.logo_url,
+          showOrgNameOnHome: Boolean(activeRow.show_org_name_on_home),
           entitlementVerifiedThrough:
             activeRow.role === 'owner' ? activeRow.entitlement_verified_through : null,
           trialEndsAt: activeRow.role === 'owner' ? activeRow.trial_ends_at : null,

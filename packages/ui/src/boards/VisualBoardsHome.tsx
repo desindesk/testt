@@ -148,7 +148,7 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
   return (
     <section data-testid="visual-boards-home" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
       <PageHead title="Boards" about="boards"
-        primaryAction={!isRestricted ? (
+        tools={!isRestricted ? (
           <Button variant="primary" data-testid="boards-new-btn" title={workspaceShortcutLabel('createBoard')} onClick={openNewBoard}>
             + New Board
           </Button>
@@ -162,7 +162,7 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
             ) : null}
             {onLoadTrashedBoards ? <TrashButton onClick={() => { setTrashOpen(true); void onLoadTrashedBoards().then(setTrashed); }} /> : null}
           </>
-        ) : undefined} />
+        ) : null} />
 
       {/* Live Search Results */}
       {searchHits !== null ? (

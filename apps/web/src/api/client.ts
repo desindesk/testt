@@ -697,7 +697,7 @@ export const webApiClient = {
 
   getProjectHierarchy(): Promise<{
     sections: Array<{ id: string; name: string; sortOrder: number; rowRevision: number }>;
-    subsections: Array<{ id: string; sectionId: string; parentSubsectionId?: string | null; name: string; sortOrder: number; rowRevision: number }>;
+    subsections: Array<{ id: string; sectionId: string; name: string; sortOrder: number; rowRevision: number }>;
     projects: Array<{
       projectId: string;
       name: string;
@@ -736,19 +736,18 @@ export const webApiClient = {
 
   createProjectSubsection(
     sectionId: string,
-    name: string,
-    parentSubsectionId?: string | null
-  ): Promise<{ id: string; sectionId: string; parentSubsectionId: string | null; name: string; sortOrder: number; rowRevision: number }> {
+    name: string
+  ): Promise<{ id: string; sectionId: string; name: string; sortOrder: number; rowRevision: number }> {
     return apiFetch('/v1/projects/hierarchy/subsections', {
       method: 'POST',
-      body: JSON.stringify({ sectionId, name, ...(parentSubsectionId ? { parentSubsectionId } : {}) })
+      body: JSON.stringify({ sectionId, name })
     });
   },
 
   updateProjectSubsection(
     subsectionId: string,
-    body: { name?: string; parentSubsectionId?: string | null; sortOrder?: number; expectedRevision?: number }
-  ): Promise<{ id: string; sectionId: string; parentSubsectionId: string | null; name: string; sortOrder: number; rowRevision: number }> {
+    body: { name?: string; sortOrder?: number; expectedRevision?: number }
+  ): Promise<{ id: string; sectionId: string; name: string; sortOrder: number; rowRevision: number }> {
     return apiFetch(`/v1/projects/hierarchy/subsections/${encodeURIComponent(subsectionId)}`, {
       method: 'PATCH',
       body: JSON.stringify(body)

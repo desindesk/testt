@@ -121,8 +121,7 @@ test('Chat page: one list, pins on top, one click to start, actions on a message
   // The count in the sidebar and in the list stay the same number.
   await expect(filter('all')).toHaveText('All1');
   await expect(page.getByTestId('chat-unread-badge')).toHaveText('1');
-  await page.getByRole('button', { name: 'Chat options' }).click();
-  await page.getByRole('menuitem', { name: 'Archived chats' }).click();
+  await page.getByRole('button', { name: 'Archived chats' }).click();
   await expect(page.getByRole('heading', { name: 'Archived chats' })).toBeVisible();
   await expect(page.getByTestId('chat-conversation')).toHaveCount(1);
   await page.getByRole('button', { name: 'Back to all chats' }).click();

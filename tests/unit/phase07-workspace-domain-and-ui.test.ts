@@ -335,8 +335,12 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
     expect(html).toContain('Description');
     expect(html).toContain('Stage');
     expect(html).toContain('Progress');
-    // Only the approved columns. The rest is in File Details (owner decision 2026-12-24).
-    for (const gone of ['Reference No.', 'A-100', 'Application', 'AutoCAD', 'Availability', 'Size', 'Modified']) expect(html, gone).not.toContain(gone);
+    expect(html).toContain('Application');
+    expect(html).toContain('AutoCAD');
+    expect(html).toContain('Reference No.');
+    expect(html).toContain('A-100');
+    // Type, Size, Availability and Date Modified remain out of Project Files columns (§13).
+    for (const gone of ['Availability', 'Size', 'Modified']) expect(html, gone).not.toContain(gone);
     expect(html).not.toContain('Grid view');
 
     // The numbers are on the Dashboard itself. The Project frame around it only holds the name and the tabs.

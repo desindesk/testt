@@ -103,23 +103,29 @@ test('CWOS Projects Refinement — Full Functional Verification & Runtime Screen
   await expect(page.getByTestId('projects-filter-archived')).toBeVisible();
   await expect(page.getByTestId('projects-settings-btn')).toBeVisible();
 
-  // Verify two-row toolbar layout:
+  // Verify two-row toolbar layout (§02):
   // Row 1 right: + New Project horizontally aligned with Projects heading
-  // Row 2 right: + Add Section, View, Archive icon, Settings icon aligned with Projects/Others/All switcher
+  // Row 2 left: Projects | Others | All + Archive icon immediately beside All
+  // Row 2 right: + Add Section, View, Settings icon aligned flush-right with + New Project
   const primaryIds = await page.locator('.cw-page-tools button:visible').evaluateAll((btns) => btns.map((b) => b.getAttribute('data-testid')));
   expect(primaryIds).toEqual(['new-project-button']);
   const secondaryIds = await page.getByTestId('projects-secondary-toolbar').locator('button:visible').evaluateAll((btns) => btns.map((b) => b.getAttribute('data-testid')));
   expect(secondaryIds).toEqual(['add-section-open', 'projects-view', 'projects-settings-btn']);
-  await expect(page.locator('.cw-page-parts-left').getByTestId('projects-filter-archived')).toBeVisible();
 
-  const [titleBox, newProjBox, secBarBox] = await Promise.all([
+  const [titleBox, newProjBox, secBarBox, switchBox, archiveBox] = await Promise.all([
     page.locator('.cw-page-title').boundingBox(),
     page.getByTestId('new-project-button').boundingBox(),
-    page.getByTestId('projects-secondary-toolbar').boundingBox()
+    page.getByTestId('projects-secondary-toolbar').boundingBox(),
+    page.getByTestId('mywork-switch').boundingBox(),
+    page.getByTestId('projects-filter-archived').boundingBox()
   ]);
-  expect(titleBox && newProjBox && secBarBox).toBeTruthy();
+  expect(titleBox && newProjBox && secBarBox && switchBox && archiveBox).toBeTruthy();
   // + New Project horizontally aligned with Projects heading
   expect(Math.abs((newProjBox!.y + newProjBox!.height / 2) - (titleBox!.y + titleBox!.height / 2))).toBeLessThanOrEqual(4);
+  // Archive icon sits immediately to the right of Projects | Others | All switcher on Row 2 left
+  expect(archiveBox!.x).toBeGreaterThanOrEqual(switchBox!.x + switchBox!.width - 1);
+  expect(archiveBox!.x - (switchBox!.x + switchBox!.width)).toBeLessThanOrEqual(20);
+  expect(Math.abs((archiveBox!.y + archiveBox!.height / 2) - (switchBox!.y + switchBox!.height / 2))).toBeLessThanOrEqual(4);
   // Secondary toolbar sits cleanly below + New Project and shares right alignment
   expect(secBarBox!.y).toBeGreaterThan(newProjBox!.y + newProjBox!.height - 2);
   expect(Math.abs((secBarBox!.x + secBarBox!.width) - (newProjBox!.x + newProjBox!.width))).toBeLessThanOrEqual(2);
@@ -154,7 +160,7 @@ test('CWOS Projects Refinement — Full Functional Verification & Runtime Screen
   await expect(page.getByText('Projects I work on')).toHaveCount(0);
   await expect(page.getByTestId('projects-sort-name')).toBeVisible();
   await expect(page.getByTestId('projects-sort-created')).toBeVisible();
-  await expect(page.getByTestId('projects-sort-modified')).toHaveCount(0);
+  await expect(page.getByTestId('projects-sort-modified')).toBeVisible();
   await expect(page.getByTestId('projects-sort-storage')).toBeVisible();
   await snap(page, '04-updated-view-dropdown.png');
 
@@ -229,21 +235,27 @@ test('CWOS Projects Refinement — Full Functional Verification & Runtime Screen
   expect(orderOk).toBe(true);
   await snap(page, '35-subsection-below-direct-records.png');
 
-  // Open Dedicated Section page (§19.3) & verify NO standalone Up button (§25)
+  // Open Dedicated Section page & verify NO breadcrumbs, NO section icons, NO Up button
   await page.getByTestId(`hierarchy-section-${homesSecId}`).dblclick();
-  await expect(page.getByTestId('section-breadcrumb')).toContainText('Projects');
-  await expect(page.getByTestId('section-breadcrumb')).toContainText('Homes');
+  await expect(page.getByRole('heading', { level: 1, name: 'Homes' })).toBeVisible();
+  await expect(page.getByTestId('section-breadcrumb')).toHaveCount(0);
+  await expect(page.getByTestId('page-nav')).toHaveCount(0);
   await expect(page.getByTestId('page-up')).toHaveCount(0);
+  await expect(page.locator('.cw-section-icon')).toHaveCount(0);
   await snap(page, '31-dedicated-section-page.png');
 
-  // Open Dedicated Subsection page (§19.3)
+  // Open Dedicated Subsection page
   await page.locator('[data-testid^="hierarchy-subsection-"]').filter({ hasText: 'Villas' }).first().dblclick();
-  await expect(page.getByTestId('section-breadcrumb')).toContainText('Villas');
+  await expect(page.getByRole('heading', { level: 1, name: 'Villas' })).toBeVisible();
+  await expect(page.getByTestId('section-breadcrumb')).toHaveCount(0);
   await expect(page.getByTestId('page-up')).toHaveCount(0);
   await snap(page, '32-dedicated-subsection-page.png');
 
-  // Return to Projects via breadcrumb
-  await page.getByTestId('section-breadcrumb').getByRole('button', { name: 'Projects' }).click();
+  // Return to Projects via Back navigation
+  await page.getByTestId('page-back').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Homes' })).toBeVisible();
+  await page.getByTestId('page-back').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible();
 
   // === 36 & 37: Safe Section Removal confirmation & preserved Projects (§21) ===
   await page.getByTestId(`hierarchy-section-${homesSecId}`).getByRole('button', { name: 'Actions for Homes' }).click();
@@ -261,9 +273,9 @@ test('CWOS Projects Refinement — Full Functional Verification & Runtime Screen
 
   // === 15, 16, 17: Project right-click menu, Open Original Location & Delete Confirmation Dialog (§02, §10) ===
   await page.getByTestId(`project-row-${pCourtyard}`).click({ button: 'right' });
-  await expect(page.locator('.cw-menu-panel').getByRole('menuitem', { name: 'Open Original Location' })).toBeVisible();
+  await expect(page.locator('.cw-menu-panel').getByRole('menuitem', { name: 'Show Source Location' })).toBeVisible();
   await snap(page, '15-project-right-click-menu.png');
-  await page.locator('.cw-menu-panel').getByRole('menuitem', { name: 'Open Original Location' }).click();
+  await page.locator('.cw-menu-panel').getByRole('menuitem', { name: 'Show Source Location' }).click();
   await expect(page.getByTestId('toast')).toBeVisible();
   await snap(page, '16-open-original-location-feedback.png');
 
@@ -309,7 +321,9 @@ test('CWOS Projects Refinement — Full Functional Verification & Runtime Screen
   await page.getByTestId('projects-settings-btn').click();
   await expect(page.locator('.cw-menu-panel').getByRole('menuitem', { name: 'Trash' })).toBeVisible();
   await expect(page.locator('.cw-menu-panel').getByRole('menuitem', { name: 'Export Project Data' })).toBeVisible();
-  await expect(page.locator('.cw-menu-panel').getByRole('menuitem', { name: 'Storage Connections' })).toBeVisible();
+  await expect(page.locator('.cw-menu-panel').getByRole('menuitem', { name: 'Manage Sections' })).toBeVisible();
+  await expect(page.locator('.cw-menu-panel').getByRole('menuitem', { name: 'Manage Storage' })).toBeVisible();
+  await expect(page.locator('.cw-menu-panel').getByRole('menuitem', { name: 'Project Display Settings' })).toHaveCount(0);
   await snap(page, '08-projects-settings-menu.png');
 
   // === 18, 19, 20, 21, 22, 23, 24: Trash Page Redesign, Retention Countdown, View, Direct Restore, Multi-Select & Permanent Delete (§12, §13) ===
@@ -402,31 +416,25 @@ test('CWOS Projects Refinement — Full Functional Verification & Runtime Screen
   await expect(page.getByTestId('project-settings-lifecycle')).toBeVisible();
   await snap(page, '09-individual-project-settings.png', { fullPage: true });
 
-  // === 40, 41, 43: Project Work Space without duplicate root, Local Storage Breadcrumbs, Navigation without Up (§23, §24, §25) ===
+  // === 40, 43: Project Work Space without duplicate root, NO visible breadcrumbs, NO Up button ===
   await page.goto(`/projects/${s.projectId}`);
-  await expect(page.getByTestId('ws-storage-breadcrumbs')).toBeVisible();
-  await expect(page.getByTestId('ws-storage-breadcrumbs')).toContainText('Local Disk');
-  await expect(page.getByTestId('ws-storage-breadcrumbs')).toContainText('Hill View Villa');
+  await expect(page.getByTestId('ws-storage-breadcrumbs')).toHaveCount(0);
+  await expect(page.getByTestId('page-nav')).toHaveCount(0);
   // Duplicate root row is hidden! First row is "01 Drawings", NOT "Hill View Villa"
   const firstRowText = await page.locator('[data-row]').first().textContent();
   expect(firstRowText).toContain('01 Drawings');
   await expect(page.getByTestId('page-up')).toHaveCount(0);
   await snap(page, '40-workspace-no-duplicate-root.png');
 
-  const crumbBox = await page.getByTestId('ws-storage-breadcrumbs').boundingBox();
-  if (crumbBox) await snap(page, '41-local-storage-breadcrumbs.png', { clip: { x: Math.max(0, crumbBox.x - 8), y: Math.max(0, crumbBox.y - 8), width: crumbBox.width + 16, height: crumbBox.height + 16 } });
-
-  // Navigate inside nested folder -> check breadcrumbs & NO Up button (§24.4, §25)
+  // Navigate inside nested folder -> verify NO breadcrumbs & Back returns cleanly
   await page.locator('[data-row]').filter({ hasText: '01 Drawings' }).first().dblclick();
-  await expect(page.getByTestId('ws-storage-breadcrumbs')).toContainText('01 Drawings');
+  await expect(page.getByTestId('ws-storage-breadcrumbs')).toHaveCount(0);
+  await expect(page.getByTestId('page-nav')).toHaveCount(0);
   await expect(page.getByTestId('page-up')).toHaveCount(0);
   await snap(page, '43-navigation-without-up.png');
 
-  // === 42: NAS Storage Breadcrumbs (§24.2) ===
   await page.goto(`/projects/${pCoastal}`);
-  await expect(page.getByTestId('ws-storage-breadcrumbs')).toContainText('NAS');
-  await expect(page.getByTestId('ws-storage-breadcrumbs')).toContainText('Coastal Weekend House');
-  await snap(page, '42-nas-storage-breadcrumbs.png');
+  await expect(page.getByTestId('ws-storage-breadcrumbs')).toHaveCount(0);
 
   // === 38 & 39: Smart New Folder Location Picker & Selected Destination (§22) ===
   // Verified below with desktop companion capability enabled in a dedicated test so browser-mode restrictions stay intact.

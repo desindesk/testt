@@ -84,8 +84,8 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
       })
     );
 
-    // The name of the Organisation, but no logo and no date.
-    expect(activeHome).toContain('Atelier North');
+    // Organisation Name is hidden on Home by default unless enabled in Organisation Settings > Branding.
+    expect(activeHome).not.toContain('Atelier North');
     expect(activeHome).not.toContain('data-testid="home-org-logo"');
     expect(activeHome).not.toContain('data-testid="home-date"');
     expect(activeHome).toContain('data-testid="home-greeting"');

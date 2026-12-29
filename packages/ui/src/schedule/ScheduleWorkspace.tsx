@@ -387,7 +387,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
     <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
       <PageHead level={scope === 'project' ? 2 : 1} title={scope === 'project' ? 'Project Schedule' : 'Schedule'} noteTestId={scope === 'project' ? 'project-schedule-orientation' : undefined}
         about={scope === 'project' ? 'project_project_schedule' : 'schedule'} note={scope === 'project' && activeTab === 'calendar' ? orientationSummary : null}
-        primaryAction={canCreate && !isRestricted ? (
+        tools={canCreate && !isRestricted ? (
           <PopoverMenu triggerLabel="+ New" triggerVariant="primary" ariaLabel="New Event, Meeting or Reminder" triggerTestId="schedule-new" menuWidth={270} items={[
             { id: 'event', label: 'Event', note: 'Something at a time, such as a site visit', onSelect: () => openNewPopover('event') },
             { id: 'meeting', label: 'Meeting', note: 'With people, an agenda and minutes', onSelect: () => openNewPopover('meeting') },
@@ -396,19 +396,6 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
         ) : null}
         secondaryTools={activeTab === 'calendar' ? (
           <>
-            {!wanted ? (
-              <SegmentedControl
-                mode="group"
-                ariaLabel="Calendar view"
-                value={prefs.calendarView}
-                onChange={(mode) => void onUpdatePreferences({ calendarView: mode })}
-                options={[
-                  { id: 'month', label: 'Month', testId: 'calendar-view-month' },
-                  { id: 'week', label: 'Week', testId: 'calendar-view-week' },
-                  { id: 'agenda', label: 'Agenda', testId: 'calendar-view-agenda' }
-                ]}
-              />
-            ) : null}
             <ViewPanel label="Filter" ariaLabel="Calendar filters" testId="schedule-filter"
               count={[typeFilter !== 'all', scope === 'my_work' && projectFilter, participantFilter, prefs.showCancelled, prefs.hideDeclined].filter(Boolean).length}>
               <ViewSelect label="Type" value={typeFilter} onChange={(value) => setTypeFilter(value as 'all' | ScheduleItemKind)} options={[['all', 'All types'], ['event', 'Events'], ['meeting', 'Meetings']]} />
@@ -425,7 +412,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
             </ViewPanel>
             <TrashButton disabled={isRestricted} onClick={() => setDeletedOpen(true)} />
           </>
-        ) : undefined}>
+        ) : null}>
           <SegmentedControl
             ariaLabel="Schedule tabs"
             value={activeTab}
@@ -436,31 +423,44 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
             ]}
           />
         {activeTab === 'calendar' && !wanted ? (
-          <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-            <Button
-              variant="secondary"
-              onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'today', todayCursor()))}
-            >
-              Today
-            </Button>
-            <Button
-              variant="secondary"
-              aria-label="Previous"
-              onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'prev'))}
-            >
-              <ChevronLeft size={14} />
-            </Button>
-            <Button
-              variant="secondary"
-              aria-label="Next"
-              onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'next'))}
-            >
-              <ChevronRight size={14} />
-            </Button>
-            <span data-testid="calendar-range-label" style={{ fontWeight: 600, marginLeft: '4px', color: 'var(--cw-text-primary)' }}>
-              {rangeLabel}
-            </span>
-          </div>
+          <>
+            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+              <Button
+                variant="secondary"
+                onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'today', todayCursor()))}
+              >
+                Today
+              </Button>
+              <Button
+                variant="secondary"
+                aria-label="Previous"
+                onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'prev'))}
+              >
+                <ChevronLeft size={14} />
+              </Button>
+              <Button
+                variant="secondary"
+                aria-label="Next"
+                onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'next'))}
+              >
+                <ChevronRight size={14} />
+              </Button>
+              <span data-testid="calendar-range-label" style={{ fontWeight: 600, marginLeft: '4px', color: 'var(--cw-text-primary)' }}>
+                {rangeLabel}
+              </span>
+            </div>
+              <SegmentedControl
+                mode="group"
+                ariaLabel="Calendar view"
+                value={prefs.calendarView}
+                onChange={(mode) => void onUpdatePreferences({ calendarView: mode })}
+                options={[
+                  { id: 'month', label: 'Month', testId: 'calendar-view-month' },
+                  { id: 'week', label: 'Week', testId: 'calendar-view-week' },
+                  { id: 'agenda', label: 'Agenda', testId: 'calendar-view-agenda' }
+                ]}
+              />
+          </>
         ) : null}
       </PageHead>
 

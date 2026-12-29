@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, Button, Input, Tooltip } from 'antd';
-import { ArrowLeft, ArrowRight, ChevronDown, HidePanelIcon, MaximizeIcon, PanelIcon, PlusIcon, SearchIcon, Sparkle } from '../components/Icons';
+import { ArrowLeft, ArrowRight, ChevronDown, CloseIcon, MaximizeIcon, MinimizeIcon, PlusIcon, RestoreIcon, SearchIcon, Sparkle } from '../components/Icons';
 import { anchorPanelStart } from '../components/anchorPanel';
 import { useNarrow } from '../components/useNarrow';
 import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
@@ -26,6 +26,7 @@ export interface AiSearchWindowProps {
   onPin: (id: string, pinned: boolean) => void;
   onDelete: (id: string) => void;
   onMinimize: () => void;
+  onClose?: () => void;
   onMaximize: () => void;
   onDock: () => void;
   /** Only while the window stands on Home. */
@@ -36,16 +37,31 @@ export interface AiSearchWindowProps {
   composer: React.ReactNode;
 }
 
-const IconButton: React.FC<{ label: string; icon: React.ReactNode; onClick: () => void; testId?: string; pressed?: boolean }> = ({ label, icon, onClick, testId, pressed }) => (
-  <Tooltip title={label}><Button type="text" className="cw-icon-button" aria-label={label} aria-pressed={pressed} data-testid={testId} icon={icon} onClick={onClick} /></Tooltip>
+const IconButton: React.FC<{ label: string; icon: React.ReactNode; onClick: () => void; testId?: string; pressed?: boolean; className?: string }> = ({ label, icon, onClick, testId, pressed, className }) => (
+  <Tooltip title={label}><Button type="text" className={`cw-icon-button${className ? ` ${className}` : ''}`} aria-label={label} aria-pressed={pressed} data-testid={testId} icon={icon} onClick={onClick} /></Tooltip>
 );
 
 /**
  * The one window of AI & Search. It holds no conversation of its own: the app keeps them, so moving, hiding or
  * widening the window never touches what is said or still being written in it.
  */
+const AI_WIDTH_STORAGE_KEY = 'cwos_ai_docked_width_v1';
+const AI_MIN_WIDTH = 280;
+const AI_MAX_WIDTH = 640;
+
+function readSavedDockedWidth(): number | null {
+  try {
+    const raw = localStorage.getItem(AI_WIDTH_STORAGE_KEY);
+    if (!raw) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= AI_MIN_WIDTH && n <= AI_MAX_WIDTH ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
-  mode, conversations, activeId, onOpen, onNew, onRename, onPin, onDelete, onMinimize, onMaximize, onDock, onGoHome, onGoMyWork, children, composer
+  mode, conversations, activeId, onOpen, onNew, onRename, onPin, onDelete, onMinimize, onClose, onMaximize, onDock, onGoHome, onGoMyWork, children, composer
 }) => {
   const frame = useRef<HTMLElement>(null);
   const shown = mode === 'floating' || mode === 'docked' || mode === 'maximized';
@@ -57,6 +73,52 @@ export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
   const [find, setFind] = useState('');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<AiConversationSummary | null>(null);
+  const [dockedWidth, setDockedWidth] = useState<number | null>(() => readSavedDockedWidth());
+  const [resizing, setResizing] = useState(false);
+
+  // Sync user-chosen docked panel width to root CSS custom property so the page beside it adjusts smoothly.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (mode === 'docked' && !narrow && dockedWidth !== null) {
+      const clamped = Math.min(dockedWidth, Math.max(AI_MIN_WIDTH, Math.floor(window.innerWidth * 0.55)));
+      document.documentElement.style.setProperty('--cw-ai-docked', `${clamped}px`);
+    } else {
+      document.documentElement.style.removeProperty('--cw-ai-docked');
+    }
+    return () => {
+      document.documentElement.style.removeProperty('--cw-ai-docked');
+    };
+  }, [mode, narrow, dockedWidth]);
+
+  const commitDockedWidth = (next: number | null) => {
+    setDockedWidth(next);
+    try {
+      if (next === null) localStorage.removeItem(AI_WIDTH_STORAGE_KEY);
+      else localStorage.setItem(AI_WIDTH_STORAGE_KEY, String(next));
+    } catch {
+      // Optional preference
+    }
+  };
+
+  const startResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (mode !== 'docked' || narrow) return;
+    event.preventDefault();
+    setResizing(true);
+    const maxAllowed = Math.min(AI_MAX_WIDTH, Math.max(AI_MIN_WIDTH, Math.floor(window.innerWidth * 0.55)));
+    let latest = dockedWidth ?? Math.round(frame.current?.getBoundingClientRect().width ?? 340);
+    const onMove = (e: PointerEvent) => {
+      latest = Math.max(AI_MIN_WIDTH, Math.min(maxAllowed, Math.round(window.innerWidth - e.clientX)));
+      setDockedWidth(latest);
+    };
+    const onUp = () => {
+      setResizing(false);
+      commitDockedWidth(latest);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
 
   const openList = (search: boolean) => { setFind(''); setSearching(search); setListOpen(true); };
   useTemporaryOverlay(listOpen, {
@@ -87,6 +149,21 @@ export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
     return () => window.removeEventListener('keydown', key);
   }, [shown, over, onMinimize]);
 
+  // Clicking anywhere on the page outside the AI window dismisses it without requiring the Close button.
+  useEffect(() => {
+    if (!shown) return;
+    const onOutsidePointerDown = (event: PointerEvent) => {
+      if (resizing || deleting !== null) return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (frame.current?.contains(target)) return;
+      if (target.closest('[data-testid="ai-search-pill"], .ant-modal-wrap, .ant-popover, .ant-dropdown, .ant-tooltip, .ant-select-dropdown')) return;
+      onMinimize();
+    };
+    document.addEventListener('pointerdown', onOutsidePointerDown, true);
+    return () => document.removeEventListener('pointerdown', onOutsidePointerDown, true);
+  }, [shown, resizing, deleting, onMinimize]);
+
   const wanted = find.trim().toLowerCase();
   const listed = useMemo(() => (wanted ? conversations.filter((item) => `${item.title}\n${item.text}`.toLowerCase().includes(wanted)) : conversations), [conversations, wanted]);
   const pinned = listed.filter((item) => item.pinned), others = listed.filter((item) => !item.pinned);
@@ -114,7 +191,36 @@ export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
     <>
       {over ? <div className="cw-ai-backdrop" data-testid="ai-backdrop" aria-hidden="true" onClick={onMinimize} /> : null}
       {/* Beside a page it is a part of the page, so the page keeps its keys. */}
-      <section ref={frame} role={over ? 'dialog' : 'complementary'} aria-modal={over || undefined} aria-label="AI & Search" className="cw-ai-window" data-testid="ai-search-window" data-mode={mode}>
+      <section ref={frame} role={over ? 'dialog' : 'complementary'} aria-modal={over || undefined} aria-label="AI & Search" className={`cw-ai-window${resizing ? ' cw-ai-resizing' : ''}`} data-testid="ai-search-window" data-mode={mode}>
+        {mode === 'docked' && !narrow ? (
+          <div
+            role="separator"
+            tabIndex={0}
+            aria-orientation="vertical"
+            aria-label="Resize AI & Search panel"
+            aria-valuemin={AI_MIN_WIDTH}
+            aria-valuemax={AI_MAX_WIDTH}
+            aria-valuenow={dockedWidth ?? 340}
+            title="Drag to resize. Double-click to reset."
+            data-testid="ai-resize-handle"
+            className="cw-ai-resize-handle"
+            onPointerDown={startResize}
+            onDoubleClick={() => commitDockedWidth(null)}
+            onKeyDown={(event) => {
+              const cur = dockedWidth ?? Math.round(frame.current?.getBoundingClientRect().width ?? 340);
+              if (event.key === 'ArrowLeft') {
+                event.preventDefault();
+                commitDockedWidth(Math.min(AI_MAX_WIDTH, cur + 24));
+              } else if (event.key === 'ArrowRight') {
+                event.preventDefault();
+                commitDockedWidth(Math.max(AI_MIN_WIDTH, cur - 24));
+              } else if (event.key === 'Home') {
+                event.preventDefault();
+                commitDockedWidth(null);
+              }
+            }}
+          />
+        ) : null}
         <header className="cw-ai-header">
           <div ref={switcher} className="cw-ai-switcher">
             <Avatar size={26} className="cw-ai-avatar" icon={<Sparkle size={14} />} />
@@ -136,15 +242,21 @@ export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
               <Button type="text" data-testid="ai-go-my-work" aria-label="Go to My Work" title="Go to My Work" onClick={onGoMyWork}><span>Go to My Work</span><ArrowRight size={13} /></Button>
             </nav>
           ) : <span />}
-          <div>
+          <div className="cw-ai-header-actions">
             <IconButton label="New chat" testId="ai-new-chat" icon={<PlusIcon size={15} />} onClick={() => { onNew(); setListOpen(false); }} />
-            <PopoverMenu triggerLabel="⋯" triggerClassName="cw-icon-button" triggerTestId="ai-more" ariaLabel="More for AI & Search" menuWidth={210} items={[
-              { id: 'search', label: 'Search conversations', icon: <SearchIcon size={14} />, testId: 'ai-search-conversations', onSelect: () => openList(true) },
-              // A phone has room for the window alone.
-              ...(narrow || mode === 'maximized' ? [] : [{ id: 'full', label: 'Full screen', icon: <MaximizeIcon size={14} />, testId: 'ai-maximize', onSelect: onMaximize }]),
-              ...(narrow || mode === 'docked' ? [] : [{ id: 'dock', label: 'Dock to side', icon: <PanelIcon size={14} />, testId: 'ai-dock', onSelect: onDock }])
-            ]} />
-            <IconButton label="Hide panel" testId="ai-minimize" icon={<HidePanelIcon size={14} />} onClick={onMinimize} />
+            <IconButton label="Search conversations" testId="ai-search-conversations" icon={<SearchIcon size={15} />} onClick={() => openList(true)} />
+            <span className="cw-ai-header-divider" aria-hidden="true" />
+            <div className="cw-ai-win-controls" role="group" aria-label="Window controls">
+              <IconButton label="Minimize" testId="ai-minimize" icon={<MinimizeIcon size={14} />} onClick={onMinimize} />
+              {!narrow ? (
+                mode === 'maximized' ? (
+                  <IconButton label="Restore down" testId="ai-dock" icon={<RestoreIcon size={14} />} onClick={onDock} />
+                ) : (
+                  <IconButton label="Maximize" testId="ai-maximize" icon={<MaximizeIcon size={14} />} onClick={onMaximize} />
+                )
+              ) : null}
+              <IconButton label="Close" testId="ai-close" className="cw-ai-win-close" icon={<CloseIcon size={14} />} onClick={onClose ?? onMinimize} />
+            </div>
           </div>
         </header>
         <div className="cw-ai-main">

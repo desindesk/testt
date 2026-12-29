@@ -146,7 +146,7 @@ export interface CwosPackagePayload {
   orgName: string;
   exportedBy: { accountId: string; displayName: string };
   sections: Array<{ id: string; name: string; sortOrder: number }>;
-  subsections: Array<{ id: string; sectionId: string; parentSubsectionId?: string | null; name: string; sortOrder: number }>;
+  subsections: Array<{ id: string; sectionId: string; name: string; sortOrder: number }>;
   projects: CwosExportedProject[];
   excludedSensitiveCategories: string[];
   excludedPhysicalBinaries: true;

@@ -1,25 +1,9 @@
 import type { ProjectFacts, ProjectsSortBy, TrashSortBy } from '../explorer/projectFacts';
 import { STORAGE_NAMES } from './FileParts';
-import type { ProjectBrowserItem, ProjectSubsectionModel } from './ProjectsTypes';
+import type { ProjectBrowserItem } from './ProjectsTypes';
 
 export const PROJECT_TRASH_RETENTION_DAYS = 30;
-export const MAX_SECTION_DEPTH = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * Returns the organisational hierarchy depth of a Subsection:
- * - Level 1: Section
- * - Level 2: Subsection directly under a Section (`!parentSubsectionId`)
- * - Level 3: Nested Subsection under a Level 2 Subsection (`Boolean(parentSubsectionId)`)
- */
-export function getSubsectionDepth(
-  sub: Pick<ProjectSubsectionModel, 'id' | 'parentSubsectionId'>,
-  allSubsections: readonly Pick<ProjectSubsectionModel, 'id' | 'parentSubsectionId'>[]
-): 2 | 3 {
-  if (!sub.parentSubsectionId) return 2;
-  const parent = allSubsections.find((s) => s.id === sub.parentSubsectionId);
-  return parent ? 3 : 2;
-}
 
 export const naturalCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
@@ -126,6 +110,13 @@ export function sortProjects(
     } else if (sortBy === 'created_at') {
       const ta = parseTimestamp(a.createdAt);
       const tb = parseTimestamp(b.createdAt);
+      if (ta === null && tb === null) cmp = 0;
+      else if (ta === null) return 1;
+      else if (tb === null) return -1;
+      else cmp = ta - tb;
+    } else if (sortBy === 'modified_at') {
+      const ta = parseTimestamp(facts?.get(a.id)?.changedAt ?? a.updatedAt);
+      const tb = parseTimestamp(facts?.get(b.id)?.changedAt ?? b.updatedAt);
       if (ta === null && tb === null) cmp = 0;
       else if (ta === null) return 1;
       else if (tb === null) return -1;

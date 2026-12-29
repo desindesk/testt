@@ -4,12 +4,13 @@ import { useNarrow } from '../components/useNarrow';
 import { showToast } from '../components/Toast';
 import { SelectionBar } from '../components/SelectionBar';
 import { ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
+import { formatDateTime } from '../components/dateTime';
 import { useFolderAccess } from './FolderAccess';
 import { ABOUT_DOCUMENTS, AddFilesButton, type DesktopApp,
   cleanPath, DeleteFileDialog, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, LockMark, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, PartlyReadNote, toastMoved, TransferDialog,
   type FileFailure, type FilePlace
 } from './FileParts';
-import { ChevronIcon, DeleteIcon } from '../components/Icons';
+import { ChevronIcon, DeleteIcon, StorageIcon } from '../components/Icons';
 import { FileTypeIcon, FolderMark } from '../explorer/Explorer';
 import { ConfirmDialog, ContextMenu, contextMenuKeyboardAnchor, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -767,16 +768,18 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
     >
       {fileDrop.dialog}
-      <PageHead level={2} title="Documents" about="documents" toolsLabel="Documents tools"
-        primaryAction={canEdit ? (
+      <PageHead level={2} title="Documents" about="documents" toolsLabel="Documents tools" toolsTestId="documents-toolbar"
+        secondaryToolsLabel="Documents secondary tools"
+        tools={canEdit ? (
           <AddFilesButton primary testId="documents-add-btn" disabled={isOffline} onAddFiles={onAddFiles} onAddFolder={onAddFolder} desktopApp={desktopApp}
             more={phone ? [{ id: 'new-folder', label: 'New Folder', onSelect: () => setNewFolder({ parent: null }) }] : []} />
         ) : null}
-        secondaryToolsTestId="documents-toolbar"
         secondaryTools={<>
-        {canEdit && !phone && !desktopApp ? <Button disabled={isOffline || !hasDesktopCompanion} data-testid="documents-new-folder-btn" onClick={() => setNewFolder({ parent: null })}>+ New Folder</Button> : null}
+        {canEdit && !phone && !desktopApp ? (
+          <Button disabled={isOffline || !hasDesktopCompanion} data-testid="documents-new-folder-btn" onClick={() => setNewFolder({ parent: null })}>+ New Folder</Button>
+        ) : null}
         <ViewPanel ariaLabel="Sort and show" testId="documents-view-btn">
-          <ViewSelect label="Sort by" value={preferences.sortBy === 'last_modified_desc' ? 'name_asc' : preferences.sortBy} onChange={(sortBy) => void onUpdatePreferences({ sortBy: sortBy as ProjectDocumentsSortOption })} options={[['name_asc', 'Name A to Z'], ['name_za', 'Name Z to A']]} />
+          <ViewSelect label="Sort by" value={preferences.sortBy} onChange={(sortBy) => void onUpdatePreferences({ sortBy: sortBy as ProjectDocumentsSortOption })} options={[['name_asc', 'Name A to Z'], ['name_za', 'Name Z to A'], ['last_modified_desc', 'Newest change first']]} />
           {canEdit ? (
             <>
               <ViewHeading>Show</ViewHeading>
@@ -784,7 +787,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             </>
           ) : null}
         </ViewPanel>
-        {canEdit ? <PopoverMenu triggerLabel="⋯" ariaLabel="Documents actions" items={[{ id: 'manage-sources', label: 'Manage Sources', onSelect: () => setManageSourcesOpen(true) }]} /> : null}
+        {canEdit ? <PopoverMenu triggerLabel="⋯" ariaLabel="Documents actions" items={[{ id: 'manage-sources', label: 'Manage Sources', icon: <StorageIcon size={16} />, onSelect: () => setManageSourcesOpen(true) }]} /> : null}
         </>}>
         {isOffline || (focusedFolderPath && onClearFocusedFolder) ? (
           <>
@@ -872,7 +875,8 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
           rows={[
             ['Where it is', detailsEntry.availability === 'permission_revoked' || detailsEntry.availability === 'provider_permission_revoked' ? 'You cannot open this place' : detailsEntry.storageLocationLabel ?? detailsEntry.connectionDisplayName],
             ['Kind', detailsEntry.fileType ?? inferDocumentFileType(detailsEntry.displayName, detailsEntry.isDirectory)],
-            ...(detailsEntry.isDirectory ? [] : [['Size', fileSizeText(detailsEntry.fileSizeBytes)] as const])
+            ...(detailsEntry.isDirectory ? [] : [['Size', fileSizeText(detailsEntry.fileSizeBytes)] as const]),
+            ['Modified date', detailsEntry.lastModifiedAt ? formatDateTime(detailsEntry.lastModifiedAt) : 'Not known']
           ]}
           actions={getAllowedActions(detailsEntry).includes('open') ? <Button variant="primary" onClick={() => { const entry = detailsEntry; setDetailsEntry(null); void handleAction('open', entry); }}>Open File</Button> : undefined} />
       ) : null}

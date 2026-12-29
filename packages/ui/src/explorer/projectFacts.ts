@@ -6,7 +6,7 @@ export interface ProjectFacts {
   storageReady?: boolean;
 }
 
-export type ProjectsSortBy = 'name' | 'created_at' | 'storage';
+export type ProjectsSortBy = 'name' | 'created_at' | 'modified_at' | 'storage';
 export type TrashSortBy = 'name' | 'deleted_at' | 'remaining';
 
 export interface ProjectsViewPreferences {

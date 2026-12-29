@@ -320,7 +320,7 @@ export class ExportCollector {
       `SELECT id, name, sort_order FROM project_sections WHERE org_id = $1 AND deleted_at IS NULL ORDER BY sort_order ASC, name ASC`
     );
     const subsectionsRows = await this.rows(
-      `SELECT id, section_id, parent_subsection_id, name, sort_order FROM project_subsections WHERE org_id = $1 AND deleted_at IS NULL ORDER BY sort_order ASC, name ASC`
+      `SELECT id, section_id, name, sort_order FROM project_subsections WHERE org_id = $1 AND deleted_at IS NULL ORDER BY sort_order ASC, name ASC`
     );
 
     const exportedProjects: CwosExportedProject[] = [];
@@ -582,7 +582,7 @@ export class ExportCollector {
         displayName: String(accountRow?.name ?? 'User')
       },
       sections: sectionsRows.map((s) => ({ id: String(s.id), name: String(s.name), sortOrder: Number(s.sort_order) })),
-      subsections: subsectionsRows.map((s) => ({ id: String(s.id), sectionId: String(s.section_id), parentSubsectionId: s.parent_subsection_id ? String(s.parent_subsection_id) : null, name: String(s.name), sortOrder: Number(s.sort_order) })),
+      subsections: subsectionsRows.map((s) => ({ id: String(s.id), sectionId: String(s.section_id), name: String(s.name), sortOrder: Number(s.sort_order) })),
       projects: exportedProjects,
       excludedSensitiveCategories: [
         'passwords',

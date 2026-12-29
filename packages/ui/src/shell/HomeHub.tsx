@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type { OrganisationLifecycle, OrganisationRole, PanelDefinition } from '@cwos/domain';
 import { usePanelLayout } from '../components/CustomPanels';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
-import { BellIcon, DestinationIcon, EditIcon } from '../components/Icons';
+import { BellIcon, DestinationIcon, EditIcon, RestoreRecordIcon } from '../components/Icons';
 import { StatusPill } from '../components/InputsAndPills';
 import { AskSearchComposer } from './AskSearchComposer';
 import type { ComposerDraft } from './composerServices';
@@ -18,6 +18,8 @@ export type HomeDestination =
 export interface HomeHubProps {
   role: OrganisationRole;
   orgName?: string | null;
+  orgLogoUrl?: string | null;
+  showOrgNameOnHome?: boolean;
   orgLifecycle: OrganisationLifecycle;
   preferredDisplayName?: string | null;
   userDisplayName?: string | null;
@@ -131,7 +133,7 @@ const HOME_SHORTCUTS: HomeShortcut[] = [
   { id: 'schedule', label: 'Schedule', defaultHidden: true },
   { id: 'meetings', label: 'Meetings', defaultHidden: true },
   { id: 'boards', label: 'Boards', defaultHidden: true },
-  { id: 'storage', label: 'Storage', adminOnly: true, defaultHidden: true },
+  { id: 'storage', label: 'Storage & Connection', adminOnly: true, defaultHidden: true },
   { id: 'notifications', label: 'Notifications', defaultHidden: true },
   { id: 'settings', label: 'Settings', defaultHidden: true },
   { id: 'help', label: 'Help & Guides', defaultHidden: true }
@@ -146,11 +148,13 @@ export const homeShortcutsFor = (role: OrganisationRole): HomeShortcut[] => HOME
  * the number of unread notifications, on the way that leads to them.
  */
 export const HomeHub: React.FC<HomeHubProps> = ({
-  role, orgName, orgLifecycle, preferredDisplayName, userDisplayName, userEmail, now, isOffline, onNavigate, onReviewSubscription, onSubmit, onResume, unreadNotifications = 0, notificationsOpen = false, onOpenNotifications, account
+  role, orgName, orgLogoUrl, showOrgNameOnHome = false, orgLifecycle, preferredDisplayName, userDisplayName, userEmail, now, isOffline, onNavigate, onReviewSubscription, onSubmit, onResume, unreadNotifications = 0, notificationsOpen = false, onOpenNotifications, account
 }) => {
   useShortcutHints();
   const [clockTick, setClockTick] = useState<Date>(() => now ?? new Date());
   const [customizing, setCustomizing] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
+  useEffect(() => setLogoFailed(false), [orgLogoUrl]);
   useEffect(() => {
     if (now) { setClockTick(now); return; }
     const timer = window.setInterval(() => setClockTick(new Date()), 60_000);
@@ -161,41 +165,27 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   const { layout, editable } = usePanelLayout('home', shortcuts);
   const shown = layout.order.filter((id) => !layout.hidden.includes(id)).map((id) => shortcuts.find((shortcut) => shortcut.id === id)!);
 
-  // A person who put Notifications on Home sees the number there. For everybody else the bell is behind My Work.
-  const counted = shown.some(({ id }) => id === 'notifications') ? 'notifications' : 'my_work';
-
   const badgeText = unreadNotifications > 99 ? '99+' : String(unreadNotifications);
 
   return (
     <main className="cw-home-stage" data-testid="home-workspace">
-      {account || onOpenNotifications ? (
-        <div className="cw-home-account">
-          {onOpenNotifications ? (
-            <Tooltip title={notificationsOpen ? null : withShortcutHint('Notifications', 'openNotifications')}>
-              <Button
-                type="text"
-                className="cw-home-notify"
-                data-testid="home-notifications-btn"
-                aria-haspopup="dialog"
-                aria-expanded={notificationsOpen}
-                aria-label={unreadNotifications > 0 ? `Notifications (${badgeText} unread)` : 'Notifications'}
-                onClick={onOpenNotifications}
-                icon={(
-                  <Badge
-                    count={unreadNotifications}
-                    overflowCount={99}
-                    size="small"
-                    data-testid={unreadNotifications > 0 ? 'home-notifications-badge' : undefined}
-                  >
-                    <BellIcon size={18} />
-                  </Badge>
-                )}
-              />
-            </Tooltip>
-          ) : null}
-          {account ? <ProfileMenu {...account} compact /> : null}
-        </div>
-      ) : null}
+      <div className="cw-home-account">
+        <Tooltip title={notificationsOpen ? null : withShortcutHint('Notifications', 'openNotifications')}>
+          <Button
+            type="text"
+            className="cw-home-notify-btn"
+            data-testid="home-notifications-button"
+            aria-label={unreadNotifications > 0 ? `Notifications (${badgeText} unread)` : 'Notifications'}
+            onClick={() => (onOpenNotifications ? onOpenNotifications() : onNavigate('notifications'))}
+            icon={(
+              <Badge count={unreadNotifications} overflowCount={99} size="small" data-testid="home-unread">
+                <BellIcon size={18} />
+              </Badge>
+            )}
+          />
+        </Tooltip>
+        {account ? <ProfileMenu {...account} compact /> : null}
+      </div>
       <div className="cw-home-group">
         {orgLifecycle === 'restricted' ? (
           <div data-testid="restricted-home-banner" style={{ width: '100%', maxWidth: 640 }}>
@@ -204,18 +194,27 @@ export const HomeHub: React.FC<HomeHubProps> = ({
           </div>
         ) : null}
         <div className="cw-home-head">
-          <p className="cw-home-org" data-testid="global-org-name">{orgName?.trim() || 'Creative Work OS'}</p>
+          {(orgLogoUrl && !logoFailed) || showOrgNameOnHome ? (
+            <div className="cw-home-org-brand">
+              {orgLogoUrl && !logoFailed ? (
+                <img src={orgLogoUrl} alt={orgName?.trim() ? `${orgName.trim()} logo` : ''} data-testid="home-org-logo" className="cw-home-org-logo" onError={() => setLogoFailed(true)} />
+              ) : null}
+              {showOrgNameOnHome ? (
+                <p className="cw-home-org" data-testid="global-org-name">{orgName?.trim() || 'Creative Work OS'}</p>
+              ) : null}
+            </div>
+          ) : null}
           {isOffline ? <span data-testid="global-offline-indicator"><Tooltip title="You see what this device loaded last. Search needs a connection."><StatusPill tone="warning">Offline</StatusPill></Tooltip></span> : null}
           <h1 className="cw-home-greeting" data-testid="home-greeting">{computeTimeOfDayGreeting({ preferredDisplayName, userDisplayName, userEmail }, now ?? clockTick)}</h1>
         </div>
         <div className="cw-home-ask">
           <AskSearchComposer variant="home" draftKey="home" onSubmit={onSubmit} />
-          {onResume ? <Button type="link" className="cw-home-resume" data-testid="home-resume-conversation-btn" onClick={onResume}>Resume conversation</Button> : null}
+          {onResume ? <Button type="link" className="cw-home-resume" data-testid="home-resume-conversation-btn" icon={<RestoreRecordIcon size={14} />} onClick={onResume}>Resume conversation</Button> : null}
         </div>
         <nav aria-label="Workspace destinations" className="cw-home-dock" data-destination-count={shown.length}>
           {shown.map(({ id, label }) => (
-            <Button type="text" key={id} className="cw-home-dest" aria-label={id === counted && unreadNotifications > 0 ? `${label}, ${unreadNotifications} unread ${unreadNotifications === 1 ? 'notification' : 'notifications'}` : undefined} data-testid={`home-dest-${id}`} data-about={id} onClick={() => onNavigate(id)}>
-              <Badge count={id === counted ? unreadNotifications : 0} overflowCount={99} size="small" data-testid="home-unread" title=""><span className="cw-home-tile-icon" aria-hidden="true"><DestinationIcon kind={id} size={22} /></span></Badge>
+            <Button type="text" key={id} className="cw-home-dest" data-testid={`home-dest-${id}`} data-about={id} onClick={() => onNavigate(id)}>
+              <span className="cw-home-tile-icon" aria-hidden="true"><DestinationIcon kind={id} size={22} /></span>
               <span>{label}</span>
             </Button>
           ))}

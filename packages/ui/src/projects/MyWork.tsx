@@ -1,16 +1,20 @@
-import React, { useState } from 'react';
-import { Button as AntButton, Segmented, Select } from 'antd';
+import React, { useMemo, useState } from 'react';
+import { Button as AntButton, Segmented, Select, Tooltip } from 'antd';
 import { Button } from '../components/Button';
-import { changedWords } from '../components/dateTime';
+import { SortAscIcon, SortDescIcon } from '../components/Icons';
 import { TextField } from '../components/InputsAndPills';
 import { ListStatus, type ListLoadState } from '../components/Loading';
 import { Dialog } from '../components/Overlays';
+import { ViewChoice, ViewPanel } from '../components/ViewPanel';
+import { LayoutChoice, ShowChoice } from '../explorer/Explorer';
 import { ProjectMark } from '../explorer/ProjectMark';
-import type { ProjectFacts } from '../explorer/projectFacts';
+import type { ProjectFacts, ProjectsSortBy, ProjectsViewPreferences } from '../explorer/projectFacts';
 import { AboutLabel } from '../shell/AboutCard';
 import { useHeaderSearch } from '../shell/headerSearch';
 import type { AddProblem } from './AddToProjects';
+import { StorageProviderBadge } from './FileParts';
 import type { ProjectBrowserItem, ProjectSectionModel, ProjectSubsectionModel } from './ProjectsTypes';
+import { sortProjects } from './projectsHelpers';
 import type { WorkSpaceEntryItem } from './WorkSpaceTypes';
 
 export type MyWorkPart = 'Projects' | 'Others' | 'All';
@@ -26,46 +30,182 @@ export const MyWorkSwitch: React.FC<{ value: MyWorkPart; onChange: (part: MyWork
 const CARDS = 8;
 const names = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
-/** The active Projects at the top of All: what was opened last comes first. The search of the header filters them too. */
+/**
+ * The active Projects section at the top of All / My Work with its own independent View preferences
+ * (Layout, Description, Storage, Sort by, Order). Never displays Stage, Progress, Owner, or Date Modified.
+ */
 export const MyWorkProjects: React.FC<{
   projects: ProjectBrowserItem[];
   loadState: ListLoadState;
   recentProjectIds?: readonly string[];
   facts?: ReadonlyMap<string, ProjectFacts>;
+  view?: ProjectsViewPreferences;
+  onChangeView?: (patch: Partial<ProjectsViewPreferences>) => void;
   onOpen: (projectId: string) => void;
   onShowAll: () => void;
   onNewProject?: () => void;
   onReload?: () => void;
-}> = ({ projects, loadState, recentProjectIds = [], facts, onOpen, onShowAll, onNewProject, onReload }) => {
+}> = ({ projects, loadState, recentProjectIds = [], facts, view, onChangeView, onOpen, onShowAll, onNewProject, onReload }) => {
   const wanted = useHeaderSearch()?.value.trim().toLowerCase() ?? '';
-  const active = projects.filter((project) => (project.lifecycle ?? 'active') === 'active');
-  const place = (id: string) => { const at = recentProjectIds.indexOf(id); return at < 0 ? Infinity : at; };
-  const listed = active.filter((project) => !wanted || project.name.toLowerCase().includes(wanted) || project.description?.toLowerCase().includes(wanted))
-    .sort((a, b) => (place(a.id) === place(b.id) ? names.compare(a.name, b.name) : place(a.id) - place(b.id)));
+  const viewMode = view?.viewMode ?? 'tiles';
+  const showDescription = Boolean(view?.showDescription);
+  const showStorage = Boolean(view?.showStorage);
+  const sortBy: ProjectsSortBy = view?.sortBy ?? 'name';
+  const sortDirection: 'asc' | 'desc' = view?.sortDirection ?? 'asc';
+  const isList = viewMode === 'details';
+
+  const listed = useMemo(() => {
+    const active = projects.filter((project) => (project.lifecycle ?? 'active') === 'active');
+    const filtered = active.filter(
+      (project) => !wanted || project.name.toLowerCase().includes(wanted) || project.description?.toLowerCase().includes(wanted)
+    );
+    if (view?.sortBy) {
+      return sortProjects(filtered, view.sortBy, sortDirection, facts);
+    }
+    if (recentProjectIds.length > 0) {
+      const place = (id: string) => {
+        const at = recentProjectIds.indexOf(id);
+        return at < 0 ? Infinity : at;
+      };
+      return [...filtered].sort((a, b) => (place(a.id) === place(b.id) ? names.compare(a.name, b.name) : place(a.id) - place(b.id)));
+    }
+    return sortProjects(filtered, 'name', sortDirection, facts);
+  }, [projects, wanted, view?.sortBy, sortDirection, facts, recentProjectIds]);
+
   const shown = wanted ? listed : listed.slice(0, CARDS);
+
+  const renderStorage = (project: ProjectBrowserItem, size: number) => {
+    const kinds = facts?.get(project.id)?.storage ?? [];
+    if (!kinds.length) return null;
+    return (
+      <span className="cw-project-storage-badges" data-testid={`mywork-project-storage-${project.id}`}>
+        {kinds.map((kind) => (
+          <StorageProviderBadge key={kind} kind={kind} size={size} />
+        ))}
+      </span>
+    );
+  };
+
   return (
-    <section aria-label="Projects" data-testid="mywork-projects" className="cw-mywork-section">
-      <div className="cw-mywork-section-head">
-        <h2>Projects</h2>
-        {shown.length < listed.length ? <Button variant="ghost" onClick={onShowAll}>All {listed.length} Projects</Button> : null}
-        {onNewProject ? <Button data-testid="mywork-new-project" onClick={onNewProject}>+ New Project</Button> : null}
+    <section aria-label="Projects" data-testid="mywork-projects" data-view-mode={isList ? 'list' : 'gallery'} className="cw-mywork-section">
+      <div className="cw-mywork-section-head" data-testid="mywork-projects-header">
+        <div className="cw-mywork-section-title">
+          <h2>Projects</h2>
+          {listed.length > 0 ? (
+            <span className="cw-section-badge" data-testid="mywork-projects-count">
+              {listed.length}
+            </span>
+          ) : null}
+          {shown.length < listed.length ? (
+            <Button variant="ghost" data-testid="mywork-all-projects" onClick={onShowAll}>
+              All {listed.length} Projects
+            </Button>
+          ) : null}
+        </div>
+        <div className="cw-mywork-section-tools" role="toolbar" aria-label="Projects section tools" data-testid="mywork-projects-tools">
+          <ViewPanel
+            ariaLabel="Projects View"
+            tooltip="Change Projects layout, sorting and visible information"
+            testId="mywork-projects-view"
+          >
+            <LayoutChoice value={isList ? 'details' : 'tiles'} onChange={(next) => onChangeView?.({ viewMode: next })} />
+            <ShowChoice
+              heading="Show"
+              options={[['description', 'Description'], ['storage', 'Storage']]}
+              shown={(id) => (id === 'description' ? showDescription : showStorage)}
+              onToggle={(id, on) => onChangeView?.(id === 'description' ? { showDescription: on } : { showStorage: on })}
+            />
+            <ViewChoice<ProjectsSortBy>
+              heading="Sort by"
+              value={sortBy}
+              onChange={(next) => onChangeView?.({ sortBy: next })}
+              options={[
+                { id: 'name', label: 'Name', testId: 'mywork-projects-sort-name' },
+                { id: 'created_at', label: 'Date created', testId: 'mywork-projects-sort-created' },
+                { id: 'modified_at', label: 'Date modified', testId: 'mywork-projects-sort-modified' },
+                { id: 'storage', label: 'Storage', testId: 'mywork-projects-sort-storage' }
+              ]}
+            />
+            <ViewChoice<'asc' | 'desc'>
+              heading="Order"
+              value={sortDirection}
+              onChange={(next) => onChangeView?.({ sortBy: view?.sortBy ?? 'name', sortDirection: next })}
+              options={[
+                { id: 'asc', testId: 'mywork-projects-order-asc', label: <span className="cw-view-option"><SortAscIcon size={13} /> Ascending</span> },
+                { id: 'desc', testId: 'mywork-projects-order-desc', label: <span className="cw-view-option"><SortDescIcon size={13} /> Descending</span> }
+              ]}
+            />
+          </ViewPanel>
+          {onNewProject ? (
+            <Tooltip title="Create a Project in your storage">
+              <Button data-testid="mywork-new-project" onClick={onNewProject}>+ New Project</Button>
+            </Tooltip>
+          ) : null}
+        </div>
       </div>
-      {!projects.length && loadState !== 'ready' ? <ListStatus state={loadState} label="Projects" rowHeight={64} onRetry={onReload} />
-        : shown.length ? (
-          <ul className="cw-mywork-cards">
+      {!projects.length && loadState !== 'ready' ? (
+        <ListStatus state={loadState} label="Projects" rowHeight={64} onRetry={onReload} />
+      ) : shown.length ? (
+        isList ? (
+          <div className="cw-project-list" role="list" data-testid="mywork-projects-list">
             {shown.map((project) => {
-              const changedAt = facts?.get(project.id)?.changedAt;
+              const desc = showDescription ? project.description || undefined : undefined;
+              const storage = showStorage ? renderStorage(project, 13) : null;
+              return (
+                <button
+                  key={project.id}
+                  type="button"
+                  role="listitem"
+                  className="cw-project-row cw-mywork-project-row"
+                  data-testid={`mywork-project-${project.id}`}
+                  title={project.name}
+                  onClick={() => onOpen(project.id)}
+                >
+                  <div className="cw-project-main">
+                    <ProjectMark name={project.name} url={project.thumbnailUrl} />
+                    <span className="cw-project-names">
+                      <span className="cw-project-title">{project.name}</span>
+                      {desc ? (
+                        <Tooltip title={desc.length > 80 ? desc : undefined}>
+                          <span className="cw-project-desc" data-testid={`mywork-project-desc-${project.id}`}>{desc}</span>
+                        </Tooltip>
+                      ) : null}
+                    </span>
+                  </div>
+                  {storage ? <div className="cw-project-storage">{storage}</div> : null}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <ul className="cw-mywork-cards" data-testid="mywork-projects-gallery">
+            {shown.map((project) => {
+              const desc = showDescription ? project.description || undefined : undefined;
+              const storage = showStorage ? renderStorage(project, 12) : null;
               return (
                 <li key={project.id}>
-                  <AntButton block className="cw-mywork-card" data-testid={`mywork-project-${project.id}`} title={project.name} onClick={() => onOpen(project.id)}>
+                  <AntButton
+                    block
+                    className={`cw-mywork-card${desc || storage ? ' cw-mywork-card-rich' : ''}`}
+                    data-testid={`mywork-project-${project.id}`}
+                    title={project.name}
+                    onClick={() => onOpen(project.id)}
+                  >
                     <ProjectMark name={project.name} url={project.thumbnailUrl} />
-                    <span><strong>{project.name}</strong>{changedAt ? <small>{changedWords(changedAt)}</small> : null}</span>
+                    <span className="cw-mywork-card-body">
+                      <strong className="cw-project-title">{project.name}</strong>
+                      {desc ? <span className="cw-project-desc" data-testid={`mywork-project-desc-${project.id}`}>{desc}</span> : null}
+                      {storage}
+                    </span>
                   </AntButton>
                 </li>
               );
             })}
           </ul>
-        ) : <p className="cw-note">{wanted ? 'No Project matches.' : 'No active Projects yet.'}</p>}
+        )
+      ) : (
+        <p className="cw-note">{wanted ? 'No Project matches.' : 'No active Projects yet.'}</p>
+      )}
     </section>
   );
 };

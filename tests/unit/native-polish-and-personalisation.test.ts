@@ -67,11 +67,12 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
       expect([dayWords(at(14, 11), now), dayWords(at(15, 11), now), dayWords(at(18, 9), now), dayWords('2026-12-15', now)]).toEqual(['today, 11:00', 'tomorrow, 11:00', 'on Friday, 09:00', 'tomorrow']);
     });
 
-    it('names the Organisation above the greeting, without a logo', () => {
+    it('names the Organisation above the greeting when Show Organisation Name on Home is enabled', () => {
       const home = renderToStaticMarkup(
         React.createElement(HomeHub, {
           role: 'owner',
           orgName: 'Studio Meridian Architects',
+          showOrgNameOnHome: true,
           orgLifecycle: 'active',
           userDisplayName: 'Udhayakumar',
           now: new Date(2026, 11, 16, 9, 30),
@@ -125,7 +126,6 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
         expect(html).toContain('aria-label="Send"');
         expect(html).toContain('data-testid="ask-search-send-btn"');
         expect(html).toContain('anticon-arrow-up');
-        expect(html).toContain('ant-btn-circle');
         expect(html).not.toContain('anticon-send');
         expect(html).toContain('disabled=""');
         expect(html).not.toContain('cw-spectral-edge');

@@ -112,20 +112,6 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({ variant, d
     element.style.height = `${Math.min(element.scrollHeight, 132)}px`;
   }, [text]);
 
-  // Restore failed AI prompt text when the composer is empty so the user can edit or resend.
-  useEffect(() => {
-    if (!draftKey) return;
-    const onRestore = (event: Event) => {
-      const detail = (event as CustomEvent<{ draftKey?: string; text?: string }>).detail;
-      if (!detail || detail.draftKey !== draftKey || !detail.text) return;
-      if (!latest.current.text.trim()) {
-        setDraft({ text: detail.text });
-      }
-    };
-    window.addEventListener('cwos:restore-composer-draft', onRestore);
-    return () => window.removeEventListener('cwos:restore-composer-draft', onRestore);
-  }, [draftKey]);
-
   const submit = () => {
     // Read from what was written last, so a second Enter in the same moment finds an empty field.
     const now = latest.current, asked = now.text.trim();
@@ -191,31 +177,8 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({ variant, d
             event.preventDefault();
             fromDevice([...event.clipboardData.files].map((f) => (/^image\.\w+$/.test(f.name) ? new File([f], `Screenshot ${new Date().toLocaleTimeString().replace(/:/g, '-')}.${f.type.split('/')[1]}`, { type: f.type }) : f)));
           }} />
-        {generating ? (
-          <AntButton
-            type="text"
-            shape="circle"
-            className="cw-composer-send cw-composer-send--busy"
-            data-testid="ask-search-stop-btn"
-            aria-label="Stop"
-            title="Stop"
-            aria-busy="true"
-            icon={<StopIcon size={15} />}
-            onClick={onStop}
-          />
-        ) : (
-          <AntButton
-            type="text"
-            shape="circle"
-            className="cw-composer-send"
-            data-testid="ask-search-send-btn"
-            aria-label="Send"
-            title={query ? 'Send' : 'Type a question or search term'}
-            disabled={!query}
-            icon={<ArrowUpIcon size={16} />}
-            onClick={submit}
-          />
-        )}
+        {generating ? <AntButton type="text" className="cw-composer-send" data-testid="ask-search-stop-btn" aria-label="Stop" title="Stop" icon={<StopIcon size={16} />} onClick={onStop} />
+          : <AntButton type="text" className="cw-composer-send" data-testid="ask-search-send-btn" aria-label="Send" title="Send" disabled={!query} icon={<ArrowUpIcon size={16} />} onClick={submit} />}
       </div>
       {suggesting ? (
         <div className="cw-suggest-anchor">

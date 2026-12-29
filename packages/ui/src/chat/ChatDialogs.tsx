@@ -39,6 +39,7 @@ const PeoplePicker: React.FC<{
 const ALONE = 'No one else is in your studio yet. An Owner or Admin can invite people on the People page.';
 
 export const NewConversationDialog: React.FC<{
+  initialKind?: 'direct' | 'group' | 'project' | 'team';
   people: ChatDirectoryPerson[];
   peopleState: 'loading' | 'ready' | 'error';
   onRetryPeople: () => void;
@@ -46,8 +47,8 @@ export const NewConversationDialog: React.FC<{
   teams: ChatDirectoryItem[];
   onClose: () => void;
   onCreate: (input: ChatNewConversation) => Promise<void>;
-}> = ({ people, peopleState, onRetryPeople, projects, teams, onClose, onCreate }) => {
-  const [kind, setKind] = useState<'direct' | 'group' | 'project' | 'team'>('direct');
+}> = ({ initialKind = 'direct', people, peopleState, onRetryPeople, projects, teams, onClose, onCreate }) => {
+  const [kind, setKind] = useState<'direct' | 'group' | 'project' | 'team'>(initialKind);
   const [selected, setSelected] = useState<string[]>([]);
   const [title, setTitle] = useState('');
   const [filter, setFilter] = useState('');

@@ -5,7 +5,6 @@ import {
   Dialog,
   ProjectMark,
   SearchIcon,
-  SectionIcon,
   SemanticBanner,
   type ProjectBrowserItem,
   type ProjectSectionModel,
@@ -245,7 +244,7 @@ export const ExportDialog: React.FC<{
               ) : (
                 groupedProjects.map((grp) => (
                   <div key={grp.id}>
-                    <h3><SectionIcon size={12} /> {grp.heading}</h3>
+                    <h3>{grp.heading}</h3>
                     {grp.items.map((proj) => {
                       const sub = subName(proj.subsectionId);
                       return (

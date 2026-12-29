@@ -28,42 +28,42 @@ const files = (props: Partial<WorkSpaceViewProps> = {}) => {
 const menuOf = (id: string, unfold = true) => { fireEvent.contextMenu(document.querySelector(`[data-row="${id}"]`)!, { clientX: 10, clientY: 10 }); if (unfold && screen.queryByText('More…')) fireEvent.click(screen.getByText('More…')); return screen.getAllByRole('menuitem').map((item) => item.querySelector('.ant-menu-title-content')?.textContent?.replace(/(Enter|Space|F2|Del|Ctrl\+.*)$/, '') ?? ''); };
 
 describe('Files outside Projects', () => {
-  it('offers one menu for a file, with Add to Projects, and never a delete without its own warning', () => {
+  it('offers one menu for a file, with Add to Projects, Show Source Location, and never removed actions', () => {
     const { all } = files();
     const items = menuOf('id:Stone/Granite.pdf');
-    for (const label of ['Open', 'File Details', 'Add to Projects…', 'Add to Board', 'Pin', 'Copy Link', 'Copy Path', 'Rename', 'Move to…', 'Copy to…', 'Set Stage…', 'Set Progress…', 'Remove from My Work', 'Delete from Storage…']) expect(items, label).toContain(label);
-    expect(items).not.toContain('Hide');
+    for (const label of ['Open', 'File Details', 'Pin', 'Copy Link', 'Rename', 'Set Stage…', 'Remove from My Work', 'Show Source Location', 'Add to Projects…', 'Add to Board', 'Move to…', 'Copy to…', 'Delete from Storage…']) expect(items, label).toContain(label);
+    for (const removed of ['Preview', 'Select', 'Copy Path', 'Set Progress…', 'Hide']) expect(items, removed).not.toContain(removed);
     fireEvent.click(screen.getByText('Add to Projects…'));
     expect(all.onAddToProjects).toHaveBeenCalledWith([expect.objectContaining({ inclusionId: 'id:Stone/Granite.pdf' })]);
   });
 
   it('starts the menu with what people do most, and the rest behind More…', () => {
     files();
-    expect(menuOf('id:Stone/Granite.pdf', false)).toEqual(['Open', 'File Details', 'Add to Projects…', 'Pin', 'Copy Link', 'Rename', 'Remove from My Work', 'More…']);
+    expect(menuOf('id:Stone/Granite.pdf', false)).toEqual(['Open', 'File Details', 'Pin', 'Copy Link', 'Rename', 'Remove from My Work', 'Add to Projects…', 'More…']);
     fireEvent.click(screen.getByText('More…'));
     const first = screen.getAllByRole('menuitem')[7]!;
     expect(first.textContent).not.toBe('More…');
     expect(document.activeElement).toBe(first);
   });
 
-  it('leads a browser to the desktop app instead of a menu where nothing works', () => {
-    const { unmount } = files({ hasDesktopCompanion: false, desktopApp: { link: 'creativeworkos://open/workspace', download: null }, page: { title: 'Others', note: '', switcher: null } });
-    expect(screen.queryByTestId('ws-add')).toBeNull();
+  it('leads a browser to the desktop app inside Add Files / Folders popover instead of dead options', () => {
+    const { unmount } = files({ hasDesktopCompanion: false, desktopApp: { link: 'creativeworkos://open/workspace', download: null }, page: { title: 'Others', about: 'others', switcher: null } });
     expect(screen.queryByTestId('ws-new-folder-btn')).toBeNull();
-    fireEvent.click(screen.getByTestId('ws-more'));
-    fireEvent.click(screen.getByText('Add files in the desktop app…'));
+    // Primary + Add in Row 1 opens the Add Files / Folders popover with Local Disk card & desktop app CTA
+    fireEvent.click(screen.getByTestId('ws-add'));
+    expect(screen.getByTestId('add-files-popover')).toBeTruthy();
     expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Open the desktop app' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Get the desktop app' })).toBeNull();
     unmount();
-    files({ hasDesktopCompanion: false, desktopApp: { link: 'creativeworkos://open/workspace', download: 'https://studio.example/app' }, page: { title: 'Others', note: '', switcher: null } });
+    files({ hasDesktopCompanion: false, desktopApp: { link: 'creativeworkos://open/workspace', download: 'https://studio.example/app' }, page: { title: 'Others', about: 'others', switcher: null } });
     fireEvent.click(screen.getByTestId('ws-more'));
     fireEvent.click(screen.getByText('Add files in the desktop app…'));
     expect(screen.getByRole('button', { name: 'Get the desktop app' })).toBeTruthy();
   });
 
-  it('starts the menu of a Project file with Stage and Progress, and says whom Hide concerns', () => {
+  it('starts the menu of a Project file with Stage (no Set Progress), and says whom Hide concerns', () => {
     const { all } = files({ area: 'project', approvedStages: [{ id: 'c', label: 'Concept', sortOrder: 0, isActive: true }] as never });
-    expect(menuOf('id:Brief.txt', false)).toEqual(['Open', 'File Details', 'Pin', 'Copy Link', 'Rename', 'Set Stage…', 'Set Progress…', 'Remove from Project', 'More…']);
+    expect(menuOf('id:Brief.txt', false)).toEqual(['Open', 'File Details', 'Pin', 'Copy Link', 'Rename', 'Set Stage…', 'Remove from Project', 'More…']);
     fireEvent.click(screen.getByText('More…'));
     expect(screen.getByText('Hide for everyone')).toBeTruthy();
     fireEvent.click(screen.getByText('File Details'));
@@ -72,24 +72,23 @@ describe('Files outside Projects', () => {
     expect(all.onUpdateMetadata).toHaveBeenCalledWith(expect.objectContaining({ inclusionId: 'id:Brief.txt' }), { stage: 'Concept' });
   });
 
-  it('gives a browser two ways to add a file to a Project, and both work', () => {
+  it('gives a browser two ways to add a file to a Project inside the Add Files / Folders popover', () => {
     const add = vi.fn();
     files({ area: 'project', hasDesktopCompanion: false, onAddFromWorkspace: add, desktopApp: { link: 'creativeworkos://open/projects', download: null } });
     expect(screen.queryByTestId('ws-new-folder-btn')).toBeNull();
     fireEvent.click(screen.getByTestId('ws-add'));
-    const choices = screen.getAllByRole('menuitem');
-    expect(choices).toHaveLength(2);
-    for (const item of choices) expect(item.getAttribute('aria-disabled')).not.toBe('true');
-    fireEvent.click(screen.getByText('Add from My Work…'));
+    expect(screen.getByTestId('add-files-popover')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open the desktop app' })).toBeTruthy();
+    fireEvent.click(screen.getByTestId('add-from-workspace-btn'));
     expect(add).toHaveBeenCalled();
   });
 
-  it('starts without Stage and Progress, and shows the column when one is set', () => {
+  it('starts without Stage and Progress in Others, and shows the Stage column when set', () => {
     const { all } = files({ preferences: WORKSPACE_FILE_VIEW });
     expect([...document.querySelectorAll('[role="columnheader"]')].map((head) => head.textContent)).toEqual(['Name', 'Description', 'Actions']);
     menuOf('id:Brief.txt');
-    fireEvent.click(screen.getByText('Set Progress…'));
-    expect(all.onUpdatePreferences).toHaveBeenCalledWith(expect.objectContaining({ hiddenColumns: ['stage'] }));
+    fireEvent.click(screen.getByText('Set Stage…'));
+    expect(all.onUpdatePreferences).toHaveBeenCalledWith(expect.objectContaining({ hiddenColumns: ['progress', 'application', 'referenceNumber'] }));
   });
 
   it('does not rename, remove or delete the registered folder itself', () => {
@@ -110,26 +109,27 @@ describe('Files outside Projects', () => {
 
   it('keeps the Project tools in their order, with search in the header, and shows no removed field', () => {
     files({ area: 'project', onAddFromWorkspace: vi.fn() });
-    expect(screen.getByTestId('ws-add')).toBeTruthy();
-    expect([...screen.getByTestId('ws-toolbar').querySelectorAll('button')].map((button) => button.dataset.testid).filter(Boolean)).toEqual(['ws-new-folder-btn', 'ws-view', 'ws-more']);
+    expect([...screen.getByTestId('ws-toolbar').querySelectorAll('button')].map((button) => button.dataset.testid).filter(Boolean)).toEqual(['ws-add']);
+    expect([...screen.getByTestId('ws-secondary-toolbar').querySelectorAll('button')].map((button) => button.dataset.testid).filter(Boolean)).toEqual(['ws-new-folder-btn', 'ws-view', 'ws-more']);
     // One search only, in the header, and it filters this list.
     expect(screen.getAllByRole('searchbox')).toHaveLength(1);
     fireEvent.change(screen.getByTestId('ws-search'), { target: { value: 'granite' } });
     expect(document.querySelector('[data-row="id:Brief.txt"]')).toBeNull();
     expect(document.querySelector('[data-row="id:Stone/Granite.pdf"]')).toBeTruthy();
     fireEvent.change(screen.getByTestId('ws-search'), { target: { value: '' } });
-    expect([...document.querySelectorAll('[role="columnheader"]')].map((head) => head.textContent)).toEqual(['Name', 'Description', 'Stage', 'Progress', 'Actions']);
+    expect([...document.querySelectorAll('[role="columnheader"]')].map((head) => head.textContent)).toEqual(['Name', 'Description', 'Stage', 'Progress', 'Application', 'Reference No.', 'Actions']);
     fireEvent.click(screen.getByTestId('ws-view'));
-    expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(['Description', 'Stage', 'Progress', 'Storage', 'Number of files in folders']);
-    expect(document.body.textContent).not.toMatch(/REF-7|Availability|4\.8 MB|2026/);
+    expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(['Description', 'Stage', 'Progress', 'Application', 'Reference No.', 'Storage', 'Number of files in folders']);
+    expect(document.body.textContent).not.toMatch(/Availability|4\.8 MB|2026/);
   });
 
-  it('shows the size, path and reference number in File Details without Modified date (§04)', () => {
+  it('shows the date, the size and the reference number in File Details only', () => {
     files();
     fireEvent.keyDown(document.querySelector('[data-row="id:Brief.txt"]')!, { key: ' ' });
     const details = screen.getByTestId('ws-details-popover').textContent;
-    for (const text of ['REF-7', '4.8 MB', 'C:\\Studio\\Brief.txt', 'Local Disk']) expect(details).toContain(text);
-    expect(details).not.toMatch(/Modified date|2026|Available|Application/);
+    for (const text of ['REF-7', '4.8 MB', '2026', 'C:\\Studio\\Brief.txt', 'Local Disk']) expect(details).toContain(text);
+    // What is as it should be is not worth a line, and nothing is said twice.
+    expect(details).not.toMatch(/Available|Application/);
   });
 
   it('marks the file of the address without closing a menu or taking the search field that is already in use', async () => {
@@ -224,10 +224,14 @@ describe('My Work', () => {
 
   it('shows active Projects in All, the last opened first, and filters them with the search of the header', () => {
     const open = vi.fn();
-    files({ page: { title: 'My Work', note: '', switcher: null, projects: <MyWorkProjects projects={[project('a', 'Atrium'), project('b', 'Bath house'), project('c', 'Closed', 'archived')]} loadState="ready" recentProjectIds={['b']} onOpen={open} onShowAll={vi.fn()} onNewProject={vi.fn()} /> } });
-    const cards = () => within(screen.getByTestId('mywork-projects')).getAllByRole('button').map((card) => card.title).filter(Boolean);
+    files({ page: { title: 'My Work', about: 'my_work', switcher: null, projects: <MyWorkProjects projects={[project('a', 'Atrium'), project('b', 'Bath house'), project('c', 'Closed', 'archived')]} loadState="ready" recentProjectIds={['b']} onOpen={open} onShowAll={vi.fn()} onNewProject={vi.fn()} /> } });
+    const cards = () => [...screen.getByTestId('mywork-projects').querySelectorAll<HTMLElement>('[data-testid^="mywork-project-"]')].map((card) => card.title).filter(Boolean);
     expect(cards()).toEqual(['Bath house', 'Atrium']);
     expect(screen.getAllByRole('heading', { level: 2 }).map((head) => head.textContent)).toEqual(['Projects', 'Others']);
+    // Independent View controls sit beside Projects and Others, with no shared View in the top PageHead.
+    expect(screen.getByTestId('mywork-projects-view')).toBeTruthy();
+    expect(screen.getByTestId('mywork-others-header')).toBeTruthy();
+    expect(within(screen.getByTestId('mywork-others-tools')).getByTestId('ws-view')).toBeTruthy();
     // Adding files belongs to Others.
     expect(screen.queryByTestId('ws-add')).toBeNull();
     fireEvent.change(screen.getByTestId('ws-search'), { target: { value: 'atr' } });
@@ -355,8 +359,8 @@ describe('Project tabs', () => {
 
 describe('Saved views', () => {
   it('start calm, keep each page apart, and drop what older versions saved', () => {
-    expect(UserWorkSpacePreferencesSchema.parse({})).toMatchObject({ viewMode: 'details', showStorage: false, hiddenColumns: [], workspaceView: {}, projectsView: {} });
-    expect(UserWorkSpacePreferencesSchema.parse({ sortBy: 'application', hiddenColumns: ['size', 'stage'], columnOrder: ['type'], showFolderCounts: false, workspaceView: { viewMode: 'tiles' }, projectsView: { viewMode: 'tiles', sortBy: 'owner', hiddenColumns: ['owner'] } }))
-      .toEqual({ viewMode: 'details', sortBy: 'name', sortDirection: 'asc', hiddenColumns: ['stage'], showStorage: false, columnWidths: {}, columnOrder: [], hideFolderCounts: false, expandedFolderKeys: [], workspaceView: { viewMode: 'tiles' }, projectsView: { viewMode: 'tiles' } });
+    expect(UserWorkSpacePreferencesSchema.parse({})).toMatchObject({ viewMode: 'details', showStorage: false, hiddenColumns: [], workspaceView: {}, projectsView: {}, myWorkProjectsView: {}, myWorkOthersView: {}, othersSections: [], othersSectionAssignments: {} });
+    expect(UserWorkSpacePreferencesSchema.parse({ sortBy: 'application', hiddenColumns: ['size', 'stage'], columnOrder: ['type'], showFolderCounts: false, workspaceView: { viewMode: 'tiles' }, projectsView: { viewMode: 'tiles', sortBy: 'owner', hiddenColumns: ['owner'] }, myWorkProjectsView: { viewMode: 'details', showDescription: true }, myWorkOthersView: { viewMode: 'tiles', sortBy: 'stage' } }))
+      .toEqual({ viewMode: 'details', sortBy: 'name', sortDirection: 'asc', hiddenColumns: ['stage'], showStorage: false, columnWidths: {}, columnOrder: [], hideFolderCounts: false, expandedFolderKeys: [], workspaceView: { viewMode: 'tiles' }, projectsView: { viewMode: 'tiles' }, myWorkProjectsView: { viewMode: 'details', showDescription: true }, myWorkOthersView: { viewMode: 'tiles', sortBy: 'stage' }, othersSections: [], othersSectionAssignments: {} });
   });
 });

@@ -17,9 +17,10 @@ import { Button } from '../components/Button';
 import { formatDate } from '../components/dateTime';
 import {
   ContactsOutlinedIcon, EditIcon, ExternalSquare, FileIcon, FileTextOutlinedIcon, FolderIcon, HelpIcon, MeetingsIcon,
-  PictureIcon, ProfileIcon, ScheduleIcon, TasksIcon
+  PictureIcon, ProfileIcon, ScheduleIcon, SectionIcon, TasksIcon
 } from '../components/Icons';
-import { Dialog } from '../components/Overlays';
+import { Dialog, PopoverMenu } from '../components/Overlays';
+import { ManageSectionsDialog } from '../components/ManageSectionsDialog';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { ContextualState } from '../components/StructureAndForms';
@@ -223,6 +224,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
 
   // Sections & cards state (§8, §17, §20)
   const [addingSection, setAddingSection] = useState(false);
+  const [managingBoardSections, setManagingBoardSections] = useState(false);
   const [newSectionName, setNewSectionName] = useState('');
   const [renamingSectionId, setRenamingSectionId] = useState<string | null>(null);
   const [renameSectionDraft, setRenameSectionDraft] = useState('');
@@ -776,10 +778,63 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                 >
                   + Add Section
                 </Button>
+                <PopoverMenu
+                  triggerLabel="⋯"
+                  triggerTestId="board-manage-sections"
+                  ariaLabel="Board section actions"
+                  items={[
+                    {
+                      id: 'manage-sections',
+                      label: 'Manage Sections',
+                      icon: <SectionIcon size={15} />,
+                      testId: 'board-manage-sections',
+                      onSelect: () => setManagingBoardSections(true)
+                    }
+                  ]}
+                />
               </>
             ) : null}
           </div>
         </div>
+
+        {!isRestricted ? (
+          <ManageSectionsDialog
+            open={managingBoardSections}
+            onClose={() => setManagingBoardSections(false)}
+            sections={sections.map((sec) => ({
+              id: sec.id,
+              name: sec.name,
+              parentId: null,
+              sortOrder: sec.sortOrder,
+              itemCount: placements.filter((p) => p.sectionId === sec.id).length
+            }))}
+            maxDepth={1}
+            itemNoun="Board items"
+            onCreateSection={async (name) => {
+              await onCreateSection(board.id, name);
+            }}
+            onRenameSection={async (sectionId, nextName) => {
+              await onUpdateSection(board.id, sectionId, { name: nextName });
+            }}
+            onReorderSection={
+              onReorderSections
+                ? async (sectionId, delta) => {
+                    const ordered = [...sections].sort((a, b) => a.sortOrder - b.sortOrder);
+                    const idx = ordered.findIndex((s) => s.id === sectionId);
+                    const nextIdx = idx + delta;
+                    if (idx < 0 || nextIdx < 0 || nextIdx >= ordered.length) return;
+                    const reordered = [...ordered];
+                    const [moved] = reordered.splice(idx, 1);
+                    reordered.splice(nextIdx, 0, moved!);
+                    await onReorderSections(board.id, reordered.map((s) => s.id));
+                  }
+                : undefined
+            }
+            onRemoveSection={async (sectionId) => {
+              await onRemoveSection(board.id, sectionId);
+            }}
+          />
+        ) : null}
 
         {/* Inline editable Board Name & Description (§7) */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>

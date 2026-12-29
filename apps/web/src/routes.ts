@@ -1,6 +1,6 @@
 import type { MyWorkSection, ProjectDestination } from '@cwos/ui';
 
-export type OrgSettingsTab = 'general' | 'connections' | 'billing' | 'management';
+export type OrgSettingsTab = 'general' | 'branding' | 'connections' | 'billing' | 'management';
 export type ProfileTab = 'info' | 'security' | 'preferences' | 'notifications' | 'shortcuts';
 
 /**
@@ -41,7 +41,7 @@ const OLD_PROJECT_PATHS: Record<string, ProjectDestination> = {
 const SECTIONS: MyWorkSection[] = ['boards', 'tasks', 'schedule', 'meetings'];
 /** The tabs of a Project whose folders have an address of their own. */
 const FOLDER_TABS: ProjectDestination[] = ['work_space', 'project_library'];
-const ORG_TABS: OrgSettingsTab[] = ['general', 'connections', 'billing', 'management'];
+const ORG_TABS: OrgSettingsTab[] = ['general', 'branding', 'connections', 'billing', 'management'];
 const PROFILE_TABS: ProfileTab[] = ['info', 'security', 'preferences', 'notifications', 'shortcuts'];
 
 /** Others of My Work, and not All. */

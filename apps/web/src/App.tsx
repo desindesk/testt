@@ -130,8 +130,6 @@ import {
   ToastHost,
   forgetPlaces,
   showToast,
-  clearUndoHistory,
-  PageHead,
   type ProjectKeptItem,
   eachFile,
   formatDate,
@@ -152,7 +150,9 @@ import {
   newProjectNameOf,
   type ProjectLocationValue,
   type StorageOverviewData,
+  OrgSettingsBrandingPanel,
   OrgSettingsGeneralPanel,
+  PictureIcon,
   OwnerExpiryReminderModal,
   ProfileNotificationPreferencesPanel,
   ProjectDashboardPayload,
@@ -323,7 +323,6 @@ interface HierarchySectionItem {
 interface HierarchySubsectionItem {
   id: string;
   sectionId: string;
-  parentSubsectionId?: string | null;
   name: string;
   sortOrder: number;
   rowRevision: number;
@@ -334,6 +333,7 @@ interface OfflineSessionHint {
   orgId: string;
   orgName: string;
   orgLogoUrl?: string | null;
+  showOrgNameOnHome?: boolean;
   membershipId: string;
   role: OrganisationRole;
   isPrimaryOwner: boolean;
@@ -535,6 +535,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   // Authenticated workspace state resolved from backend bootstrap
   const [orgName, setOrgName] = useState<string | null>(null);
   const [orgLogoUrl, setOrgLogoUrl] = useState<string | null>(null);
+  const [showOrgNameOnHome, setShowOrgNameOnHome] = useState<boolean>(false);
   const [orgGeneralSettings, setOrgGeneralSettings] = useState<OrgGeneralSettingsData | null>(null);
   const [ownerEntitlementExpiresAt, setOwnerEntitlementExpiresAt] = useState<string | null>(null);
   const [ownerTrialEndsAt, setOwnerTrialEndsAt] = useState<string | null>(null);
@@ -791,9 +792,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       else if (err instanceof ApiClientError && err.code === 'RESTRICTED_READ_ONLY') settle({ askRequested: true, status: 'restricted_ai' });
       else if (before) { settle(before); showToast(`${message} The earlier answer is still here.`); }
       else settle({ status: 'error', errorMessage: message });
-      if (!controller.signal.aborted && !before && !(err instanceof ApiClientError && err.code === 'RESTRICTED_READ_ONLY')) {
-        window.dispatchEvent(new CustomEvent('cwos:restore-composer-draft', { detail: { draftKey: thread.id, text: turn.query } }));
-      }
     } finally {
       if (answering.current.get(thread.id) === controller) answering.current.delete(thread.id);
     }
@@ -1098,13 +1096,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     toggle: ({ kind, id, projectId, label }: PinRecord) => {
       const pinned = pinnedSourceEntryIds.has(id);
       void handleToggleQuickAccessPin({ targetKind: kind, targetId: id, projectId, label, currentlyPinned: pinned }).then(
-        () => showToast(
-          pinned ? `${label} is no longer pinned` : `${label} is pinned`,
-          () => handleToggleQuickAccessPin({ targetKind: kind, targetId: id, projectId, label, currentlyPinned: !pinned }),
-          undefined,
-          { undoneMessage: pinned ? `${label} is pinned again` : `${label} is no longer pinned` }
-        ),
-        () => showToast('The Pin could not be changed. Try again.'));
+        () => showToast(pinned ? `${label} is no longer pinned` : `${label} is pinned`), () => showToast('The Pin could not be changed. Try again.'));
     }
   }), [orgLifecycle, isOffline, pinnedSourceEntryIds, handleToggleQuickAccessPin]);
 
@@ -1247,12 +1239,14 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           setOrgGeneralSettings({
             displayName: g.displayName ?? orgName ?? '',
             logoUrl: g.logoUrl ?? null,
+            showOrgNameOnHome: Boolean(g.showOrgNameOnHome),
             website: g.website ?? '',
             contactEmail: g.contactEmail ?? '',
             phoneNumber: g.phoneNumber ?? '',
             address: g.address ?? ''
           });
           setOrgLogoUrl(g.logoUrl ?? null);
+          setShowOrgNameOnHome(Boolean(g.showOrgNameOnHome));
         }
       }
     } catch {
@@ -1277,7 +1271,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
   const connectionsOpen = route.view === 'org_settings' && route.tab === 'connections';
   useEffect(() => {
-    if (stage === 'workspace' && (connectionsOpen || newProjectOpen)) void refreshStorageOverview();
+    if (stage === 'workspace') void refreshStorageOverview();
   }, [stage, connectionsOpen, newProjectOpen, refreshStorageOverview]);
 
   useEffect(() => {
@@ -1926,7 +1920,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           (snap.subsections ?? []).map((s) => ({
             id: s.id,
             sectionId: s.sectionId,
-            parentSubsectionId: s.parentSubsectionId ?? null,
             name: s.name,
             sortOrder: s.sortOrder,
             rowRevision: s.rowRevision
@@ -2236,6 +2229,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         setOrgId(m.orgId);
         setOrgName(m.orgName);
         setOrgLogoUrl(m.orgLogoUrl ?? null);
+        setShowOrgNameOnHome(Boolean(m.showOrgNameOnHome));
         setOwnerEntitlementExpiresAt(m.role === 'owner' ? (m.entitlementVerifiedThrough ?? null) : null);
         setOwnerTrialEndsAt(m.role === 'owner' ? (m.trialEndsAt ?? null) : null);
         setMembershipId(m.membershipId);
@@ -2257,6 +2251,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           orgId: m.orgId,
           orgName: m.orgName,
           orgLogoUrl: m.orgLogoUrl ?? null,
+          showOrgNameOnHome: Boolean(m.showOrgNameOnHome),
           membershipId: m.membershipId,
           role: m.role,
           isPrimaryOwner: m.isPrimaryOwner,
@@ -2360,6 +2355,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           setOrgId(data.activeMembership.orgId);
           setOrgName(data.activeMembership.orgName);
           setOrgLogoUrl(data.activeMembership.orgLogoUrl ?? null);
+          setShowOrgNameOnHome(Boolean(data.activeMembership.showOrgNameOnHome));
           setOrgLifecycle(data.activeMembership.orgLifecycle);
           setRole(data.activeMembership.role);
           setIsPrimaryOwner(data.activeMembership.isPrimaryOwner);
@@ -2451,6 +2447,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         setBootstrap(data);
         setOrgName(m.orgName);
         setOrgLogoUrl(m.orgLogoUrl ?? null);
+        setShowOrgNameOnHome(Boolean(m.showOrgNameOnHome));
         const authority = [m.membershipId, m.activationGeneration, m.role, m.authorizationEpoch].join('/');
         const accessChanged = Boolean(knownAuthority.current && knownAuthority.current !== authority);
         if (accessChanged) {
@@ -2475,6 +2472,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             ...hint,
             orgName: m.orgName,
             orgLogoUrl: m.orgLogoUrl ?? null,
+            showOrgNameOnHome: Boolean(m.showOrgNameOnHome),
             role: m.role,
             isPrimaryOwner: m.isPrimaryOwner,
             orgLifecycle: m.orgLifecycle,
@@ -2556,10 +2554,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   }, [notificationsOpen]);
   useTemporaryOverlay(notificationsOpen, {
     contains: (path) => path.some((target) => target === panel.current ||
-      (target instanceof HTMLElement && target.matches('[data-testid="global-notifications-button"], [data-testid="home-notifications-btn"]'))),
+      (target instanceof HTMLElement && target.matches('[data-testid="global-notifications-button"]'))),
     dismiss: (reason) => {
       setNotificationsOpen(false);
-      if (reason === 'escape') document.querySelector<HTMLElement>('[data-testid="global-notifications-button"], [data-testid="home-notifications-btn"]')?.focus();
+      if (reason === 'escape') document.querySelector<HTMLElement>('[data-testid="global-notifications-button"]')?.focus();
     }
   });
 
@@ -2745,6 +2743,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               setOrgId(hint.orgId);
               setOrgName(hint.orgName);
               setOrgLogoUrl(hint.orgLogoUrl ?? null);
+              setShowOrgNameOnHome(Boolean(hint.showOrgNameOnHome));
               setMembershipId(hint.membershipId);
               setOrgLifecycle(hint.orgLifecycle);
               setRole(hint.role);
@@ -3015,11 +3014,11 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       clearOfflineSessionHint();
     } finally {
       setBootstrap(null);
-      clearUndoHistory();
       setAccountIdState(null);
       setOrgId(null);
       setOrgName(null);
       setOrgLogoUrl(null);
+      setShowOrgNameOnHome(false);
       setOrgGeneralSettings(null);
       setOwnerEntitlementExpiresAt(null);
       setOwnerTrialEndsAt(null);
@@ -4647,14 +4646,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         case 'my_work': return [{ label: 'My Work', onOpen: () => setRoute({ view: 'workspace' }) }, { label: { boards: 'Boards', tasks: 'Tasks', schedule: 'Schedule', meetings: 'Meetings' }[route.section], onOpen: () => setRoute({ view: 'my_work', section: route.section }) }];
         case 'projects_browser': {
           const sub = subsections.find((x) => x.id === route.folder);
-          const parentSub = sub?.parentSubsectionId ? subsections.find((x) => x.id === sub.parentSubsectionId) : null;
           const sec = sections.find((x) => x.id === (sub?.sectionId ?? route.folder));
-          return [
-            { label: 'Projects', onOpen: () => setRoute({ view: 'projects_browser' }) },
-            ...(sec ? [{ label: sec.name, onOpen: () => setRoute({ view: 'projects_browser', folder: sec.id }) }] : []),
-            ...(parentSub ? [{ label: parentSub.name, onOpen: () => setRoute({ view: 'projects_browser', folder: parentSub.id }) }] : []),
-            ...(sub ? [{ label: sub.name }] : [])
-          ];
+          return [{ label: 'Projects', onOpen: () => setRoute({ view: 'projects_browser' }) }, ...(sec ? [{ label: sec.name, onOpen: () => setRoute({ view: 'projects_browser', folder: sec.id }) }] : []), ...(sub ? [{ label: sub.name }] : [])];
         }
         case 'project': {
           const project = projects.find((x) => x.id === route.projectId);
@@ -4670,7 +4663,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         case 'chat': return last('Chat');
         case 'people': return [{ label: 'People', onOpen: () => setRoute({ view: 'people' }) }, ...last(route.list === 'teams' ? 'Teams' : route.list === 'manage' ? 'Manage Members' : 'Members')];
         case 'contacts': return [{ label: 'Contacts', onOpen: () => setRoute({ view: 'contacts' }) }, { label: route.list === 'companies' ? 'Companies' : 'People', onOpen: () => setRoute({ view: 'contacts', list: route.list }) }, ...(route.item ? last((route.list === 'companies' ? selectedCompanyDetails?.company.name : selectedPersonDetails?.person.name) ?? 'Contact') : [])];
-        case 'org_settings': return [{ label: 'Organisation Settings', onOpen: () => setRoute({ view: 'org_settings', tab: 'general' }) }, ...last({ general: 'Studio details', connections: 'Storage', billing: 'Subscription & Billing', management: 'Ownership' }[route.tab])];
+        case 'org_settings': return [{ label: 'Organisation Settings', onOpen: () => setRoute({ view: 'org_settings', tab: 'general' }) }, ...last({ general: 'Studio details', branding: 'Branding', connections: 'Storage', billing: 'Subscription & Billing', management: 'Ownership' }[route.tab])];
         case 'profile': return [{ label: 'Settings', onOpen: () => setRoute({ view: 'profile', tab: 'preferences' }) }, ...last({ info: 'My Profile', security: 'Account & Security', preferences: 'General', notifications: 'Notifications', shortcuts: 'Keyboard shortcuts' }[route.tab])];
         case 'notifications': return last('Notifications');
         case 'help': return [{ label: 'Help & Guides', onOpen: () => setRoute({ view: 'help' }) }];
@@ -4693,10 +4686,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     if (leaveGuard.ask) leaveGuard.ask(leave); else leave();
   };
   goUp.current = (route.view === 'project' || route.view === 'workspace' || route.view === 'library') && (route.folder || libraryHere) && openFolders.length ? () => setRoute({ ...route, item: undefined, folder: openFolders.at(-2)?.id })
-    : route.view === 'projects_browser' && route.folder ? () => {
-        const sub = subsections.find((x) => x.id === route.folder);
-        setRoute({ view: 'projects_browser', folder: sub ? (sub.parentSubsectionId ?? sub.sectionId) : undefined });
-      } : undefined;
+    : route.view === 'projects_browser' && route.folder ? () => setRoute({ view: 'projects_browser', folder: subsections.find((x) => x.id === route.folder)?.sectionId }) : undefined;
   /** An open Board fills the page. It has its own name and way back. */
   const boardOpen = route.view === 'my_work' && route.section === 'boards' && Boolean(activeVisualBoard);
   /** Others shows every folder down to the open one. Elsewhere its name is enough, and a Section stands in the heading. */
@@ -5074,7 +5064,11 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 }}
                 onAddToBoard={(entry) => setBoardRecord({ targetKind: 'source_inclusion', targetId: entry.inclusionId, label: entry.displayName, projectId: files.projectId })}
                 approvedStages={workSpaceApprovedStages}
-                preferences={files.projectId ? workSpacePreferences : { ...WORKSPACE_FILE_VIEW, ...workSpacePreferences.workspaceView }}
+                preferences={files.projectId
+                  ? workSpacePreferences
+                  : page?.projects
+                    ? { ...WORKSPACE_FILE_VIEW, ...workSpacePreferences.myWorkOthersView }
+                    : { ...WORKSPACE_FILE_VIEW, ...workSpacePreferences.workspaceView }}
                 temporaryDashboardFilter={files.projectId ? temporaryDashboardFilter : null}
                 includeHidden={workSpaceIncludeHidden}
                 clipboardItem={workSpaceClipboard}
@@ -5097,7 +5091,13 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     return updated.stages;
                   }
                 } : undefined}
-                onUpdatePreferences={(next) => handleUpdateWorkSpacePreferences(files.projectId ? { ...workSpacePreferences, ...next } : { ...workSpacePreferences, workspaceView: next })}
+                onUpdatePreferences={(next) => handleUpdateWorkSpacePreferences(
+                  files.projectId
+                    ? { ...workSpacePreferences, ...next }
+                    : page?.projects
+                      ? { ...workSpacePreferences, myWorkOthersView: next }
+                      : { ...workSpacePreferences, workspaceView: next }
+                )}
                 onClearDashboardFilter={() => setTemporaryDashboardFilter(null)}
                 onToggleIncludeHidden={(next) => {
                   setWorkSpaceIncludeHidden(next);
@@ -5105,6 +5105,67 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 }}
                 onAddFiles={actions.onAddFiles}
                 onAddFolder={() => addPickedFolder(files).then(() => undefined, sayProblem)}
+                storageOverview={storageOverview}
+                onManageStorage={() => setRoute({ view: 'org_settings', tab: 'connections' })}
+                othersSections={files.projectId ? undefined : (workSpacePreferences.othersSections ?? [])}
+                othersSectionAssignments={files.projectId ? undefined : (workSpacePreferences.othersSectionAssignments ?? {})}
+                onUpdateOthersSections={files.projectId ? undefined : (next) => {
+                  handleUpdateWorkSpacePreferences({
+                    ...workSpacePreferences,
+                    othersSections: next.sections,
+                    othersSectionAssignments: next.assignments
+                  });
+                }}
+                onBrowseAdd={desktopBridge ? async ({ storageId, kind }) => {
+                  if (storageId !== 'local_disk') {
+                    const conn = storageOverview?.connections.find((c) => c.locationId === storageId);
+                    if (conn?.account) {
+                      setAddingFromStorage(files);
+                      return null;
+                    }
+                  }
+                  if (kind === 'folder') {
+                    const ticket = await desktopBridge.selectSourceFolder(files.id, storageId === 'local_disk' ? undefined : storageId);
+                    if (ticket.cancelled) return null;
+                    return {
+                      locationLabel: ticket.label || 'Selected folder',
+                      count: 1,
+                      commit: async () => {
+                        const result = await desktopBridge.connectSource({
+                          selectionToken: ticket.selectionToken,
+                          contextId: files.id,
+                          sectionScope: files.scope,
+                          scopeOwnership: files.projectId ? 'organisation' : 'personal'
+                        });
+                        if (result.already) showToast('That folder is already connected here.');
+                        else showToast('Folder added. Your files stay in their original storage.');
+                        await refreshProjectWorkSpace(files.id);
+                      }
+                    };
+                  }
+                  const picked = await desktopBridge.selectSourceFiles(files.id);
+                  if (picked.cancelled || !picked.tickets.length) return null;
+                  const count = picked.tickets.length;
+                  const label = count === 1
+                    ? (picked.tickets[0]!.label || 'Selected file')
+                    : `${picked.tickets[0]!.label || 'Selected files'} (+${count - 1} more)`;
+                  return {
+                    locationLabel: label,
+                    count,
+                    commit: async () => {
+                      for (const ticket of picked.tickets) {
+                        await desktopBridge.connectSource({
+                          selectionToken: ticket.selectionToken,
+                          contextId: files.id,
+                          sectionScope: files.scope,
+                          scopeOwnership: files.projectId ? 'organisation' : 'personal'
+                        });
+                      }
+                      showToast(count === 1 ? '1 file added. Your file stays in its original storage.' : `${count} files added. Your files stay in their original storage.`);
+                      await refreshProjectWorkSpace(files.id);
+                    }
+                  };
+                } : undefined}
                 onCreateFolder={async ({
                   folderName,
                   destinationConnectionId,
@@ -5343,7 +5404,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               />
     );
   };
-  const myWorkSwitch = (value: MyWorkPart) => <MyWorkSwitch value={value} onChange={(part) => { if (part === 'Projects') setProjectsLifecycleFilter('active'); setRoute(part === 'Projects' ? { view: 'projects_browser' } : { view: 'workspace', ...(part === 'Others' ? { part: 'others' as const } : {}) }); }} />;
+  const myWorkSwitch = (value: MyWorkPart) => <MyWorkSwitch value={value} onChange={(part) => setRoute(part === 'Projects' ? { view: 'projects_browser' } : { view: 'workspace', ...(part === 'Others' ? { part: 'others' as const } : {}) })} />;
   const renderMainNonHomeContent = () => {
     if (route.view === 'project') {
       const currentProj = projects.find((p) => p.id === route.projectId);
@@ -5388,10 +5449,32 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           <div className="cw-project-page">
             {renderFiles({ id: accountIdState, projectId: null, name: 'My Work', scope: 'personal_workspace', access: orgLifecycle === 'active' ? 'full' : 'view', lifecycle: 'active' }, inOthers(route)
               ? { title: 'Others', about: 'others' as const, switcher: myWorkSwitch('Others') }
-              : { title: 'My Work', about: 'my_work' as const, switcher: myWorkSwitch('All'), projects: (
-                <MyWorkProjects projects={browserProjects} loadState={listState('projects')} recentProjectIds={recentProjectIds} facts={projectFacts} onOpen={(projectId) => setRoute({ view: 'project', origin: 'projects', projectId, destination: 'work_space', dashboardOpen: false })}
-                  onShowAll={() => setRoute({ view: 'projects_browser' })} onNewProject={orgLifecycle !== 'restricted' ? openNewProjectDialog : undefined} onReload={() => void syncWorkspaceState()} />
-              ) })}
+              : {
+                title: 'My Work',
+                about: 'my_work' as const,
+                switcher: myWorkSwitch('All'),
+                primaryAction: orgLifecycle !== 'restricted' ? (
+                  <Button variant="primary" data-testid="mywork-new-project" title="Create a Project in your storage" onClick={openNewProjectDialog}>
+                    + New Project
+                  </Button>
+                ) : null,
+                projects: (
+                  <MyWorkProjects
+                    projects={browserProjects}
+                    loadState={listState('projects')}
+                    recentProjectIds={recentProjectIds}
+                    facts={projectFacts}
+                    view={workSpacePreferences.myWorkProjectsView}
+                    onChangeView={(patch) => handleUpdateWorkSpacePreferences({
+                      ...workSpacePreferences,
+                      myWorkProjectsView: { ...workSpacePreferences.myWorkProjectsView, ...patch }
+                    })}
+                    onOpen={(projectId) => setRoute({ view: 'project', origin: 'projects', projectId, destination: 'work_space', dashboardOpen: false })}
+                    onShowAll={() => setRoute({ view: 'projects_browser' })}
+                    onReload={() => void syncWorkspaceState()}
+                  />
+                )
+              })}
           </div>
         ) : null;
       case 'my_work':
@@ -5658,21 +5741,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   projectId,
                   label: projectName,
                   currentlyPinned
-                }).then(() =>
-                  showToast(
-                    currentlyPinned ? `“${projectName}” unpinned.` : `“${projectName}” pinned.`,
-                    () =>
-                      handleToggleQuickAccessPin({
-                        targetKind: 'project',
-                        targetId: projectId,
-                        projectId,
-                        label: projectName,
-                        currentlyPinned: !currentlyPinned
-                      }),
-                    undefined,
-                    { undoneMessage: currentlyPinned ? `“${projectName}” pinned again.` : `“${projectName}” unpinned.` }
-                  )
-                )
+                })
               }
               onOpenProject={(projectId) =>
                 setRoute({
@@ -5701,141 +5770,51 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               onCreateSection={(name) =>
                 webApiClient
                   .createProjectSection(name)
-                  .then(async (created) => {
-                    await syncWorkspaceState();
-                    showToast(
-                      'Section created.',
-                      async () => {
-                        await webApiClient.deleteProjectSection(created.id);
-                        await syncWorkspaceState();
-                      },
-                      undefined,
-                      { undoneMessage: `Section “${created.name}” removed.` }
-                    );
-                  })
+                  .then(() => syncWorkspaceState())
                   .catch((err) => {
                     setProjectActionError(err instanceof Error ? err.message : 'Unable to create Section');
                   })
               }
-              onRenameSection={(sectionId, name, expectedRevision) => {
-                const prevName = sections.find((s) => s.id === sectionId)?.name;
-                return webApiClient
+              onRenameSection={(sectionId, name, expectedRevision) =>
+                webApiClient
                   .updateProjectSection(sectionId, { name, expectedRevision })
-                  .then(async (updated) => {
-                    await syncWorkspaceState();
-                    showToast(
-                      'Section renamed.',
-                      prevName
-                        ? async () => {
-                            await webApiClient.updateProjectSection(sectionId, { name: prevName, expectedRevision: updated.rowRevision });
-                            await syncWorkspaceState();
-                          }
-                        : undefined,
-                      undefined,
-                      { undoneMessage: 'Section name restored.' }
-                    );
-                  })
+                  .then(() => syncWorkspaceState())
                   .catch((err) => {
                     setProjectActionError(err instanceof Error ? err.message : 'Unable to rename Section');
-                  });
-              }}
-              onDeleteSection={(sectionId) => {
-                const prevSec = sections.find((s) => s.id === sectionId);
-                const directProjects = projects.filter((p) => p.sectionId === sectionId && !p.subsectionId);
-                return webApiClient
-                  .deleteProjectSection(sectionId)
-                  .then(async () => {
-                    await syncWorkspaceState();
-                    showToast(
-                      prevSec ? `Section “${prevSec.name}” removed.` : 'Section removed.',
-                      prevSec
-                        ? async () => {
-                            const recreated = await webApiClient.createProjectSection(prevSec.name);
-                            for (const p of directProjects) {
-                              await webApiClient.moveProjectHierarchy(p.id, { sectionId: recreated.id, subsectionId: null });
-                            }
-                            await syncWorkspaceState();
-                          }
-                        : undefined,
-                      undefined,
-                      { undoneMessage: prevSec ? `Section “${prevSec.name}” restored.` : 'Section restored.' }
-                    );
                   })
+              }
+              onDeleteSection={(sectionId) =>
+                webApiClient
+                  .deleteProjectSection(sectionId)
+                  .then(() => syncWorkspaceState())
                   .catch((err) => {
                     setProjectActionError(err instanceof Error ? err.message : 'Unable to remove Section');
-                  });
-              }}
-              onCreateSubsection={(sectionId, name, parentSubsectionId) =>
-                webApiClient
-                  .createProjectSubsection(sectionId, name, parentSubsectionId ?? null)
-                  .then(async (created) => {
-                    await syncWorkspaceState();
-                    showToast(
-                      'Subsection created.',
-                      async () => {
-                        await webApiClient.deleteProjectSubsection(created.id);
-                        await syncWorkspaceState();
-                      },
-                      undefined,
-                      { undoneMessage: `Subsection “${created.name}” removed.` }
-                    );
                   })
+              }
+              onCreateSubsection={(sectionId, name) =>
+                webApiClient
+                  .createProjectSubsection(sectionId, name)
+                  .then(() => syncWorkspaceState())
                   .catch((err) => {
                     setProjectActionError(err instanceof Error ? err.message : 'Unable to create Subsection');
                   })
               }
-              onRenameSubsection={(subsectionId, name, expectedRevision) => {
-                const prevName = subsections.find((s) => s.id === subsectionId)?.name;
-                return webApiClient
+              onRenameSubsection={(subsectionId, name, expectedRevision) =>
+                webApiClient
                   .updateProjectSubsection(subsectionId, { name, expectedRevision })
-                  .then(async (updated) => {
-                    await syncWorkspaceState();
-                    showToast(
-                      'Subsection renamed.',
-                      prevName
-                        ? async () => {
-                            await webApiClient.updateProjectSubsection(subsectionId, { name: prevName, expectedRevision: updated.rowRevision });
-                            await syncWorkspaceState();
-                          }
-                        : undefined,
-                      undefined,
-                      { undoneMessage: 'Subsection name restored.' }
-                    );
-                  })
+                  .then(() => syncWorkspaceState())
                   .catch((err) => {
                     setProjectActionError(err instanceof Error ? err.message : 'Unable to rename Subsection');
-                  });
-              }}
-              onDeleteSubsection={(subsectionId) => {
-                const prevSub = subsections.find((s) => s.id === subsectionId);
-                const directProjects = projects.filter((p) => p.subsectionId === subsectionId);
-                return webApiClient
-                  .deleteProjectSubsection(subsectionId)
-                  .then(async () => {
-                    await syncWorkspaceState();
-                    showToast(
-                      prevSub ? `Subsection “${prevSub.name}” removed.` : 'Subsection removed.',
-                      prevSub
-                        ? async () => {
-                            const recreated = await webApiClient.createProjectSubsection(
-                              prevSub.sectionId,
-                              prevSub.name,
-                              prevSub.parentSubsectionId ?? null
-                            );
-                            for (const p of directProjects) {
-                              await webApiClient.moveProjectHierarchy(p.id, { sectionId: prevSub.sectionId, subsectionId: recreated.id });
-                            }
-                            await syncWorkspaceState();
-                          }
-                        : undefined,
-                      undefined,
-                      { undoneMessage: prevSub ? `Subsection “${prevSub.name}” restored.` : 'Subsection restored.' }
-                    );
                   })
+              }
+              onDeleteSubsection={(subsectionId) =>
+                webApiClient
+                  .deleteProjectSubsection(subsectionId)
+                  .then(() => syncWorkspaceState())
                   .catch((err) => {
                     setProjectActionError(err instanceof Error ? err.message : 'Unable to remove Subsection');
-                  });
-              }}
+                  })
+              }
               onReorderHierarchy={(payload) =>
                 webApiClient
                   .reorderProjectHierarchy(payload)
@@ -5844,37 +5823,18 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     setProjectActionError(err instanceof Error ? err.message : 'The order could not be changed. Try again.');
                   })
               }
-              onMoveProject={(projectId, sectionId, subsectionId, expectedHierarchyRevision) => {
-                const prevProj = projects.find((p) => p.id === projectId);
-                const prevSectionId = prevProj?.sectionId ?? null;
-                const prevSubsectionId = prevProj?.subsectionId ?? null;
-                return webApiClient
+              onMoveProject={(projectId, sectionId, subsectionId, expectedHierarchyRevision) =>
+                webApiClient
                   .moveProjectHierarchy(projectId, {
                     sectionId,
                     subsectionId,
                     expectedHierarchyRevision
                   })
-                  .then(async () => {
-                    await syncWorkspaceState();
-                    showToast(
-                      'Project moved.',
-                      prevProj
-                        ? async () => {
-                            await webApiClient.moveProjectHierarchy(projectId, {
-                              sectionId: prevSectionId,
-                              subsectionId: prevSubsectionId
-                            });
-                            await syncWorkspaceState();
-                          }
-                        : undefined,
-                      undefined,
-                      { undoneMessage: 'Project moved back.' }
-                    );
-                  })
+                  .then(() => syncWorkspaceState())
                   .catch((err) => {
                     setProjectActionError(err instanceof Error ? err.message : 'Unable to move Project');
-                  });
-              }}
+                  })
+              }
               onArchiveProject={(projectId) => setArchiveTargetId(projectId)}
               onExportProject={(projectId, label) => setExportTarget({ scope: 'project', projectId, label })}
               onExportProjects={(projectIds) =>
@@ -5887,20 +5847,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               }
               onCopyProjectLink={copyProjectLink}
               onUpdateProject={async (projectId, patch) => {
-                const prevName = projects.find((p) => p.id === projectId)?.name;
                 await webApiClient.updateProjectDetails(projectId, patch);
                 await syncWorkspaceState();
-                showToast(
-                  patch.name ? 'Project renamed' : patch.coverUrl ? 'Cover changed' : 'Cover removed',
-                  patch.name && prevName
-                    ? async () => {
-                        await webApiClient.updateProjectDetails(projectId, { name: prevName });
-                        await syncWorkspaceState();
-                      }
-                    : undefined,
-                  undefined,
-                  { undoneMessage: 'Project name restored.' }
-                );
+                showToast(patch.name ? 'Project renamed' : patch.coverUrl ? 'Cover changed' : 'Cover removed');
               }}
               onEditProjectInformation={(projectId) => setRoute({ view: 'project', origin: 'projects', projectId, destination: 'about', dashboardOpen: false })}
               onAddProjectToBoard={(projectId, label) => setBoardRecord({ targetKind: 'project', targetId: projectId, label, projectId })}
@@ -6051,15 +6000,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 onArchiveProject={async () => {
                   await webApiClient.archiveProject(proj.id);
                   await syncWorkspaceState();
-                  showToast(
-                    `“${proj.name}” archived`,
-                    async () => {
-                      await webApiClient.restoreProject(proj.id);
-                      await syncWorkspaceState();
-                    },
-                    undefined,
-                    { undoneMessage: `“${proj.name}” restored to active Projects` }
-                  );
+                  showToast(`“${proj.name}” archived`);
                 }}
                 onRestoreProject={async () => {
                   await webApiClient.restoreProject(proj.id);
@@ -6070,15 +6011,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   await webApiClient.trashProject(proj.id);
                   await syncWorkspaceState();
                   setRoute({ view: 'projects_browser' });
-                  showToast(
-                    `“${proj.name}” moved to Trash`,
-                    async () => {
-                      await webApiClient.restoreProject(proj.id);
-                      await syncWorkspaceState();
-                    },
-                    undefined,
-                    { undoneMessage: `“${proj.name}” restored to active Projects` }
-                  );
+                  showToast(`“${proj.name}” moved to Trash`);
                 }}
               />
             ) : route.destination === 'team' ? (
@@ -6557,9 +6490,46 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           );
         }
         const safeTab = role !== 'owner' && route.tab === 'management' ? 'general' : route.tab;
+        const saveOrgGeneralInfo = async (payload: OrgGeneralSettingsData) => {
+          if (!orgId) return;
+          const updated = await webApiClient.updateOrgGeneralSettings(orgId, { ...payload });
+          const g = (updated as { general?: Partial<OrgGeneralSettingsData> }).general;
+          const nextLogo = g && 'logoUrl' in g ? (g.logoUrl ?? null) : payload.logoUrl;
+          const nextName = g?.displayName ?? payload.displayName;
+          const nextShowName = g && 'showOrgNameOnHome' in g ? Boolean(g.showOrgNameOnHome) : Boolean(payload.showOrgNameOnHome ?? showOrgNameOnHome);
+          setOrgLogoUrl(nextLogo);
+          setOrgName(nextName);
+          setShowOrgNameOnHome(nextShowName);
+          setBootstrap((prev) =>
+            prev && prev.activeMembership
+              ? {
+                  ...prev,
+                  activeMembership: {
+                    ...prev.activeMembership,
+                    orgName: nextName,
+                    orgLogoUrl: nextLogo,
+                    showOrgNameOnHome: nextShowName
+                  }
+                }
+              : prev
+          );
+          setOrgGeneralSettings({
+            displayName: nextName,
+            logoUrl: nextLogo,
+            showOrgNameOnHome: nextShowName,
+            website: g?.website ?? payload.website,
+            contactEmail: g?.contactEmail ?? payload.contactEmail,
+            phoneNumber: g?.phoneNumber ?? payload.phoneNumber,
+            address: g?.address ?? payload.address
+          });
+          const existingHint = loadOfflineSessionHint();
+          if (existingHint && existingHint.orgId === orgId) {
+            saveOfflineSessionHint({ ...existingHint, orgName: nextName, orgLogoUrl: nextLogo, showOrgNameOnHome: nextShowName });
+          }
+        };
         return (
           <section className="cw-settings-page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-            <PageHead title={{ general: 'Studio details', connections: 'Storage', billing: 'Subscription & Billing', management: 'Ownership' }[safeTab]} />
+            <h1>{{ general: 'Studio details', branding: 'Branding', connections: 'Storage', billing: 'Subscription & Billing', management: 'Ownership' }[safeTab]}</h1>
             {safeTab === 'general' ? (
               <>
               <OrgSettingsGeneralPanel
@@ -6573,47 +6543,33 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 onOpenOrgExport={() =>
                   setExportTarget({ scope: 'organisation', label: orgName ?? 'Organisation' })
                 }
-                onSaveGeneralInfo={async (payload) => {
-                  if (!orgId) return;
-                  const updated = await webApiClient.updateOrgGeneralSettings(orgId, { ...payload });
-                  const g = (updated as { general?: Partial<OrgGeneralSettingsData> }).general;
-                  const nextLogo = g && 'logoUrl' in g ? (g.logoUrl ?? null) : payload.logoUrl;
-                  const nextName = g?.displayName ?? payload.displayName;
-                  setOrgLogoUrl(nextLogo);
-                  setOrgName(nextName);
-                  setBootstrap((prev) =>
-                    prev && prev.activeMembership
-                      ? {
-                          ...prev,
-                          activeMembership: {
-                            ...prev.activeMembership,
-                            orgName: nextName,
-                            orgLogoUrl: nextLogo
-                          }
-                        }
-                      : prev
-                  );
-                  setOrgGeneralSettings({
-                    displayName: nextName,
-                    logoUrl: nextLogo,
-                    website: g?.website ?? payload.website,
-                    contactEmail: g?.contactEmail ?? payload.contactEmail,
-                    phoneNumber: g?.phoneNumber ?? payload.phoneNumber,
-                    address: g?.address ?? payload.address
-                  });
-                  const existingHint = loadOfflineSessionHint();
-                  if (existingHint && existingHint.orgId === orgId) {
-                    saveOfflineSessionHint({ ...existingHint, orgName: nextName, orgLogoUrl: nextLogo });
-                  }
-                }}
+                onSaveGeneralInfo={saveOrgGeneralInfo}
                 onSaveStages={saveStudioStages}
               />
               <ChatOrgSettingsPanel readOnly={isOffline || orgLifecycle !== 'active'} reveal={showChatSettings} onRevealed={() => setShowChatSettings(false)} />
               </>
+            ) : safeTab === 'branding' ? (
+              <OrgSettingsBrandingPanel
+                orgName={orgName ?? ''}
+                orgLogoUrl={orgLogoUrl}
+                showOrgNameOnHome={showOrgNameOnHome}
+                generalSettings={orgGeneralSettings}
+                orgLifecycle={orgLifecycle}
+                isOffline={isOffline}
+                previewUserName={
+                  (myProfile as { preferredDisplayName?: string | null } | null)?.preferredDisplayName ||
+                  myProfile?.displayName ||
+                  profileName ||
+                  bootstrap?.account?.displayName ||
+                  null
+                }
+                onSaveGeneralInfo={saveOrgGeneralInfo}
+              />
             ) : safeTab === 'connections' ? (
               <StorageConnectionsPanel
                 overview={storageOverview}
                 isDesktop={Boolean(desktopBridge)}
+                desktopAppLink={desktopBridge ? null : 'creativeworkos://open/org-settings/connections'}
                 loading={orgConnectionsLoading && orgManagedConnections.length === 0}
                 organisationConnections={orgManagedConnections}
                 readOnly={orgLifecycle !== 'active'}
@@ -6734,7 +6690,17 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       case 'profile':
         return (
           <section className="cw-settings-page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-            <PageHead title={{ info: 'My Profile', security: 'Account & Security', preferences: 'General', notifications: 'Notifications', shortcuts: 'Keyboard shortcuts' }[route.tab]} />
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 'var(--cw-space-3)',
+                flexWrap: 'wrap'
+              }}
+            >
+              <h1>{{ info: 'My Profile', security: 'Account & Security', preferences: 'General', notifications: 'Notifications', shortcuts: 'Keyboard shortcuts' }[route.tab]}</h1>
+            </div>
             {route.tab === 'info' ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
                 <section data-testid="profile-photo-section" className="cw-settings-card">
@@ -7239,6 +7205,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             <HomeHub
               role={role}
               orgName={orgName}
+              orgLogoUrl={orgLogoUrl}
+              showOrgNameOnHome={showOrgNameOnHome}
               orgLifecycle={orgLifecycle}
               preferredDisplayName={
                 (myProfile as { preferredDisplayName?: string | null } | null)?.preferredDisplayName ?? null
@@ -7258,14 +7226,21 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               onResume={ai.mode === 'minimized' ? () => moveAi({ type: 'resume', ...aiPlace }) : undefined}
               unreadNotifications={unreadCount}
               notificationsOpen={notificationsOpen}
-              onOpenNotifications={() => setNotificationsOpen((prev) => !prev)}
+              onOpenNotifications={() => {
+                setNotificationsOpen(false);
+                setRoute({ view: 'notifications' });
+              }}
               account={accountMenu}
             />
       ) : (
       <NonHomeShell
-        // Chat has the whole height. A phone keeps the row, because it is the way to the other pages there.
-        header={route.view === 'chat' && !mobile ? null : {
+        header={{
           onBack: () => goBack.current(), backTitle: historyAt() > 0 ? undefined : 'Back to the page above', onForward: canGoForward() ? () => window.history.forward() : undefined,
+          onRefresh: () => {
+            void syncWorkspaceState();
+            if (route.view === 'project') void refreshProjectWorkSpace(route.projectId);
+            else if (route.view === 'workspace' && accountIdState) void refreshProjectWorkSpace(accountIdState);
+          },
           onSearch: (query) => submitQuery(query, undefined, { search: true }), isOffline, unreadNotificationsCount: unreadCount, notificationsOpen,
           onOpenNotifications: () => setNotificationsOpen((prev) => !prev), onOpenPageHelp: () => setRoute({ view: 'help', topic: helpPageOf(route) })
         }}
@@ -7282,7 +7257,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           groups: [
             { label: 'My account', items: ([['info', 'My Profile', <ProfileIcon key="i" />], ['security', 'Account & Security', <ShieldIcon key="i" />], ['preferences', 'General', <ProfileSettingsIcon key="i" />], ['notifications', 'Notifications', <BellIcon key="i" size={15} />], ['shortcuts', 'Keyboard shortcuts', <KeyboardIcon key="i" />]] as Array<[ProfileTab, string, React.ReactNode]>)
               .map(([id, label, icon]) => ({ id, label, icon, active: route.view === 'profile' && route.tab === id, onSelect: () => setRoute({ view: 'profile', tab: id }) })) },
-            ...(role === 'admin' || role === 'owner' ? [{ label: 'Organisation', items: ([['general', 'Studio details', <OrganisationIcon key="i" />], ['connections', 'Storage', <StorageIcon key="i" size={15} />], ['billing', 'Subscription & Billing', <BillingIcon key="i" />], ...(role === 'owner' ? [['management', 'Ownership', <MeetingsIcon key="i" size={15} />]] : [])] as Array<[OrgSettingsTab, string, React.ReactNode]>)
+            ...(role === 'admin' || role === 'owner' ? [{ label: 'Organisation', items: ([['general', 'Studio details', <OrganisationIcon key="i" />], ['branding', 'Branding', <PictureIcon key="i" size={15} />], ['connections', 'Storage', <StorageIcon key="i" size={15} />], ['billing', 'Subscription & Billing', <BillingIcon key="i" />], ...(role === 'owner' ? [['management', 'Ownership', <MeetingsIcon key="i" size={15} />]] : [])] as Array<[OrgSettingsTab, string, React.ReactNode]>)
               .map(([id, label, icon]) => ({ id: `org-${id}`, label, icon, active: route.view === 'org_settings' && route.tab === id, onSelect: () => setRoute({ view: 'org_settings', tab: id }) })) }] : []),
             { label: 'Help', items: [{ id: 'help', label: 'Help & Guides', icon: <HelpIcon />, active: route.view === 'help', onSelect: () => setRoute({ view: 'help' }) }] }
           ]
@@ -7340,6 +7315,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         onPin={(id, pinned) => setThreads((prev) => prev.map((thread) => (thread.id === id ? { ...thread, pinned } : thread)))}
         onDelete={deleteConversation}
         onMinimize={() => moveAi({ type: 'minimize' })}
+        onClose={() => moveAi({ type: 'close' })}
         onMaximize={() => moveAi({ type: 'maximize' })}
         onDock={() => moveAi({ type: 'dock' })}
         {...(route.view === 'home' ? { onGoHome: () => moveAi({ type: 'minimize' }), onGoMyWork: () => setRoute({ view: 'workspace' }) } : {})}
@@ -7486,6 +7462,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 />
               )}
               busy={choosingFolder || newProjectSubmitting}
+              onManageStorage={() => { setNewProjectOpen(false); setRoute({ view: 'org_settings', tab: 'connections' }); }}
               onChange={(next) => { setProjectLocation(next); setNewProjectError(null); }}
               onChooseFolder={() => {
                 setChoosingFolder(true);

@@ -396,3 +396,4 @@ Product amendment 26, UX amendments 105 to 107.
   - Playwright E2E (`projects-refinement.spec.ts`, `projects-page.spec.ts`, `page-layout.spec.ts`, `adaptive-ui-responsive.spec.ts`, `explorer.spec.ts`, `my-work.spec.ts`): 18/18 tests **PASS**.
   - Desktop packaging: `npm.cmd run package:desktop -- --dir` **PASS** (`apps/desktop/release/win-unpacked/Creative Work OS.exe`, 250.8 MB + `app.asar`, 1.42 MB).
   - Evidence & reports: `audit-output/CWOS-PROJECTS-REFINEMENT/` (`01`–`09` reports, `02-REQUIREMENT-CHECKLIST.xlsx`, `screenshot-index.html`, `SCREENSHOT-MANIFEST.csv`, 50 runtime screenshots + `sample-export.cwos`).
+Desktop cloud registration packaging (§40.6): release-time Google Drive, OneDrive and Dropbox settings now ship in the main bundle. Checked packaged ASAR with test registrations, desktop TypeScript build and four native provider tests.

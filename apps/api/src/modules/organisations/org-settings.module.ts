@@ -62,6 +62,7 @@ export class OrgSettingsService {
         id: string;
         display_name: string;
         logo_url: string | null;
+        show_org_name_on_home: boolean;
         lifecycle: string;
         website: string;
         contact_email: string;
@@ -75,7 +76,7 @@ export class OrgSettingsService {
         deletion_requested_at: string | null;
         deletion_recovery_deadline: string | null;
       }>(
-        `SELECT id, display_name, logo_url, lifecycle, website, contact_email, phone_number, address,
+        `SELECT id, display_name, logo_url, show_org_name_on_home, lifecycle, website, contact_email, phone_number, address,
                 billing_name, billing_address, billing_tax_id, billing_invoice_email,
                 subscription_cancel_at_period_end,
                 deletion_requested_at::text, deletion_recovery_deadline::text
@@ -115,6 +116,7 @@ export class OrgSettingsService {
         orgId: org.id,
         displayName: org.display_name,
         logoUrl: org.logo_url ?? null,
+        showOrgNameOnHome: Boolean(org.show_org_name_on_home),
         lifecycle: org.lifecycle,
         website: org.website,
         contactEmail: org.contact_email,
@@ -156,12 +158,14 @@ export class OrgSettingsService {
     if (actor.orgLifecycle === 'restricted') {
       throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so its settings cannot be changed.');
     }
+    const showNameParam = input.showOrgNameOnHome === undefined ? null : Boolean(input.showOrgNameOnHome);
     if (input.logoUrl !== undefined) {
       const normalizedLogo = input.logoUrl === null || input.logoUrl.trim() === '' ? null : input.logoUrl.trim();
       await this.db.query(
         `UPDATE organisations
-            SET display_name = $1, website = $2, contact_email = $3, phone_number = $4, address = $5, logo_url = $6, updated_at = now()
-          WHERE id = $7`,
+            SET display_name = $1, website = $2, contact_email = $3, phone_number = $4, address = $5, logo_url = $6,
+                show_org_name_on_home = COALESCE($7, show_org_name_on_home), updated_at = now()
+          WHERE id = $8`,
         [
           input.displayName.trim(),
           input.website,
@@ -169,20 +173,23 @@ export class OrgSettingsService {
           input.phoneNumber,
           input.address,
           normalizedLogo,
+          showNameParam,
           orgId
         ]
       );
     } else {
       await this.db.query(
         `UPDATE organisations
-            SET display_name = $1, website = $2, contact_email = $3, phone_number = $4, address = $5, updated_at = now()
-          WHERE id = $6`,
+            SET display_name = $1, website = $2, contact_email = $3, phone_number = $4, address = $5,
+                show_org_name_on_home = COALESCE($6, show_org_name_on_home), updated_at = now()
+          WHERE id = $7`,
         [
           input.displayName.trim(),
           input.website,
           input.contactEmail,
           input.phoneNumber,
           input.address,
+          showNameParam,
           orgId
         ]
       );

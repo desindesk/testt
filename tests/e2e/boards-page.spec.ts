@@ -80,7 +80,7 @@ test('An open Board has one row above it, fills the page, and nothing moves or l
   const barBox = (await bar.boundingBox())!, noteBox = (await note.boundingBox())!;
   expect(barBox.y + barBox.height <= noteBox.y || barBox.y >= noteBox.y + noteBox.height).toBe(true);
   await page.getByTestId('board-selection-more').click();
-  await expect(page.getByRole('menuitem')).toContainText(['Bring to the front', 'Send to the back', 'Lock in place', 'Show in a second place', 'Set aside', 'Move to another Board…']);
+  await expect(page.getByRole('menuitem')).toContainText(['Bring to front', 'Bring forward', 'Send backward', 'Send to back', 'Lock in place', 'Show in a second place', 'Set aside', 'Move to another Board…']);
   await shot(page, 'V4-chosen');
   const count = await items(page).count();
   await page.getByRole('menuitem', { name: /^Set aside/ }).click();
@@ -100,7 +100,7 @@ test('An open Board has one row above it, fills the page, and nothing moves or l
   // What is seldom needed is in one menu, and works from there.
   await page.getByTestId('board-menu').click();
   await shot(page, 'V6-menu');
-  await page.getByRole('menuitem', { name: 'Grid' }).click();
+  await page.getByRole('menuitem', { name: 'Grid', exact: true }).click();
   await expect(canvas).toHaveCSS('background-image', /linear-gradient/);
   await page.getByTestId('board-menu').click();
   await page.getByRole('menuitem', { name: 'Find on this Board…' }).click();

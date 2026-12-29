@@ -50,6 +50,7 @@ export const SessionInfoResponseSchema = z.object({
       orgName: z.string(),
       authorizationEpoch: z.number().int().optional(),
       orgLogoUrl: z.string().nullable().optional(),
+      showOrgNameOnHome: z.boolean().optional(),
     entitlementVerifiedThrough: z.string().nullable().optional(),
     trialEndsAt: z.string().nullable().optional(),
       orgLifecycle: z.enum(['active', 'restricted', 'pending_deletion', 'deleted']),
@@ -473,11 +474,60 @@ export const UpdateOrgWorkSpaceStagesRequestSchema = z.object({
 });
 export type UpdateOrgWorkSpaceStagesRequest = z.infer<typeof UpdateOrgWorkSpaceStagesRequestSchema>;
 
-const WorkSpaceColumnSchema = z.enum(['description', 'stage', 'progress', 'storage']);
+const WorkSpaceColumnSchema = z.enum(['description', 'stage', 'progress', 'application', 'referenceNumber', 'storage']);
 /** Choices saved before some columns and sort fields were removed must still load. */
 const known = <T extends z.ZodTypeAny>(item: T) => z.array(z.unknown()).transform((list) => list.flatMap((one) => { const kept = item.safeParse(one); return kept.success ? [kept.data as z.output<T>] : []; }));
 const FileSortSchema = z.enum(['name', 'stage', 'progress']);
 const ColumnWidthsSchema = z.record(z.number().int().min(60).max(600));
+
+const WorkspaceSubViewSchema = z.object({
+  viewMode: z.enum(['details', 'tiles']),
+  sortBy: FileSortSchema,
+  sortDirection: z.enum(['asc', 'desc']),
+  hiddenColumns: known(WorkSpaceColumnSchema),
+  showStorage: z.boolean(),
+  columnWidths: ColumnWidthsSchema,
+  columnOrder: known(WorkSpaceColumnSchema),
+  hideFolderCounts: z.boolean(),
+  expandedFolderKeys: z.array(z.string().max(500)).max(4000)
+}).partial();
+
+const ProjectsSubViewSchema = z.preprocess(
+  (val) => {
+    if (!val || typeof val !== 'object') return val;
+    const next = { ...(val as Record<string, unknown>) };
+    if (next.sortBy !== undefined && !['name', 'created_at', 'modified_at', 'storage'].includes(String(next.sortBy))) {
+      delete next.sortBy;
+    }
+    if (next.trashSortBy !== undefined && !['name', 'deleted_at', 'remaining'].includes(String(next.trashSortBy))) {
+      delete next.trashSortBy;
+    }
+    return next;
+  },
+  z.object({
+    viewMode: z.enum(['details', 'tiles']),
+    /** Both are off until a person asks for them. */
+    showDescription: z.boolean(),
+    showStorage: z.boolean(),
+    sortBy: z.enum(['name', 'created_at', 'modified_at', 'storage']),
+    sortDirection: z.enum(['asc', 'desc']),
+    /** Folded Sections and Subsections. */
+    collapsed: z.array(z.string().max(80)).max(2000),
+    trashViewMode: z.enum(['details', 'tiles']),
+    trashSortBy: z.enum(['name', 'deleted_at', 'remaining']),
+    trashSortDirection: z.enum(['asc', 'desc']),
+    trashShowDescription: z.boolean(),
+    trashShowStorage: z.boolean(),
+    trashShowOriginalSection: z.boolean()
+  }).partial()
+);
+
+const OthersSectionItemSchema = z.object({
+  id: z.string().min(1).max(80),
+  name: z.string().trim().min(1).max(120),
+  parentId: z.string().min(1).max(80).nullable().default(null),
+  sortOrder: z.number().int().min(0).max(10_000).default(0)
+});
 
 export const UserWorkSpacePreferencesSchema = z.object({
   viewMode: z.enum(['details', 'tiles']).default('details'),
@@ -491,48 +541,18 @@ export const UserWorkSpacePreferencesSchema = z.object({
   columnOrder: known(WorkSpaceColumnSchema).default([]),
   hideFolderCounts: z.boolean().default(false),
   expandedFolderKeys: z.array(z.string().max(500)).default([]),
-  /** The Workspace page outside Projects keeps its own choices. */
-  workspaceView: z.object({
-    viewMode: z.enum(['details', 'tiles']),
-    sortBy: FileSortSchema,
-    sortDirection: z.enum(['asc', 'desc']),
-    hiddenColumns: known(WorkSpaceColumnSchema),
-    showStorage: z.boolean(),
-    columnWidths: ColumnWidthsSchema,
-    columnOrder: known(WorkSpaceColumnSchema),
-    hideFolderCounts: z.boolean(),
-    expandedFolderKeys: z.array(z.string().max(500)).max(4000)
-  }).partial().default({}),
-  /** So does the Projects page. */
-  projectsView: z.preprocess(
-    (val) => {
-      if (!val || typeof val !== 'object') return val;
-      const next = { ...(val as Record<string, unknown>) };
-      if (next.sortBy !== undefined && !['name', 'created_at', 'storage'].includes(String(next.sortBy))) {
-        delete next.sortBy;
-      }
-      if (next.trashSortBy !== undefined && !['name', 'deleted_at', 'remaining'].includes(String(next.trashSortBy))) {
-        delete next.trashSortBy;
-      }
-      return next;
-    },
-    z.object({
-      viewMode: z.enum(['details', 'tiles']),
-      /** Both are off until a person asks for them. */
-      showDescription: z.boolean(),
-      showStorage: z.boolean(),
-      sortBy: z.enum(['name', 'created_at', 'storage']),
-      sortDirection: z.enum(['asc', 'desc']),
-      /** Folded Sections and Subsections. */
-      collapsed: z.array(z.string().max(80)).max(2000),
-      trashViewMode: z.enum(['details', 'tiles']),
-      trashSortBy: z.enum(['name', 'deleted_at', 'remaining']),
-      trashSortDirection: z.enum(['asc', 'desc']),
-      trashShowDescription: z.boolean(),
-      trashShowStorage: z.boolean(),
-      trashShowOriginalSection: z.boolean()
-    }).partial()
-  ).default({})
+  /** Standalone Others page (/workspace/others) keeps its own independent choices. */
+  workspaceView: WorkspaceSubViewSchema.default({}),
+  /** Standalone Projects page (/projects) keeps its own independent choices. */
+  projectsView: ProjectsSubViewSchema.default({}),
+  /** Projects section inside All / My Work (/workspace) keeps its own independent choices. */
+  myWorkProjectsView: ProjectsSubViewSchema.default({}),
+  /** Others section inside All / My Work (/workspace) keeps its own independent choices. */
+  myWorkOthersView: WorkspaceSubViewSchema.default({}),
+  /** Personal organisational Sections & Subsections (up to 3 levels) for Others. Physical storage is never modified. */
+  othersSections: z.array(OthersSectionItemSchema).max(200).default([]),
+  /** Maps an Others inclusionId to a personal Section/Subsection id. */
+  othersSectionAssignments: z.record(z.string().min(1).max(80)).default({})
 });
 export type UserWorkSpacePreferences = z.infer<typeof UserWorkSpacePreferencesSchema>;
 
@@ -890,7 +910,6 @@ export type UpdateProjectSectionRequest = z.infer<typeof UpdateProjectSectionReq
 
 export const CreateProjectSubsectionRequestSchema = z.object({
   sectionId: z.string().uuid(),
-  parentSubsectionId: z.string().uuid().nullable().optional(),
   name: z.string().trim().min(1, 'Subsection name is required').max(120),
   sortOrder: z.number().int().min(0).max(10_000).optional()
 });
@@ -898,7 +917,6 @@ export type CreateProjectSubsectionRequest = z.infer<typeof CreateProjectSubsect
 
 export const UpdateProjectSubsectionRequestSchema = z.object({
   name: z.string().trim().min(1, 'Subsection name is required').max(120).optional(),
-  parentSubsectionId: z.string().uuid().nullable().optional(),
   sortOrder: z.number().int().min(0).max(10_000).optional(),
   expectedRevision: z.number().int().positive().optional()
 });
@@ -1559,7 +1577,8 @@ export const BoardCanvasItemKindSchema = z.enum([
   'audio',
   'map',
   'comment_pin',
-  'cwos_record'
+  'cwos_record',
+  'divider'
 ]);
 
 export const CreateCanvasItemRequestSchema = z.object({
@@ -1697,7 +1716,8 @@ export const UpdateOrgGeneralSettingsSchema = z.object({
       'Organisation logo must be a valid PNG, JPEG, or WebP image'
     )
     .nullable()
-    .optional()
+    .optional(),
+  showOrgNameOnHome: z.boolean().optional()
 });
 export type UpdateOrgGeneralSettingsRequest = z.infer<typeof UpdateOrgGeneralSettingsSchema>;
 

@@ -24,7 +24,8 @@ export const BOARD_CANVAS_ITEM_KINDS = [
   'audio',
   'map',
   'comment_pin',
-  'cwos_record'
+  'cwos_record',
+  'divider'
 ] as const;
 
 export type BoardCanvasItemKind = (typeof BOARD_CANVAS_ITEM_KINDS)[number];

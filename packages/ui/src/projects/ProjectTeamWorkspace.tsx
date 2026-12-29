@@ -143,22 +143,20 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
       <PageHead level={2} title="Project Team" about="project_team" note={<LearnMore topic="people_permissions" about="access" />}
-        primaryAction={isFull ? (
-          <Button
-            variant="primary"
-            data-testid="add-project-team-members-btn"
-            onClick={() => {
-              setSelectedMemberIds([]);
-              setAddMemberDefaultLevel('edit');
-              setAddMembersOpen(true);
-            }}
-          >
-            + Add Members
-          </Button>
-        ) : null}
-        secondaryTools={(isFull || canManageGroups) ? (
-          <>
-            {isFull ? (
+        tools={<>
+          {isFull ? (
+            <>
+              <Button
+                variant="primary"
+                data-testid="add-project-team-members-btn"
+                onClick={() => {
+                  setSelectedMemberIds([]);
+                  setAddMemberDefaultLevel('edit');
+                  setAddMembersOpen(true);
+                }}
+              >
+                + Add Members
+              </Button>
               <Button
                 variant="secondary"
                 data-testid="add-project-linked-team-btn"
@@ -170,33 +168,33 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
               >
                 + Add Team
               </Button>
-            ) : null}
+            </>
+          ) : null}
 
-            {canManageGroups ? (
-              <Button
-                variant="secondary"
-                data-testid="new-project-group-btn"
-                onClick={() => {
-                  setNewGroupName('');
-                  setNewGroupMemberIds([]);
-                  setCreateGroupOpen(true);
-                }}
-              >
-                + New Group
-              </Button>
-            ) : null}
+          {canManageGroups ? (
+            <Button
+              variant="secondary"
+              data-testid="new-project-group-btn"
+              onClick={() => {
+                setNewGroupName('');
+                setNewGroupMemberIds([]);
+                setCreateGroupOpen(true);
+              }}
+            >
+              + New Group
+            </Button>
+          ) : null}
 
-            {isFull ? (
-              <Button
-                variant="secondary"
-                data-testid="manage-project-access-btn"
-                onClick={() => setAccessDialogOpen(true)}
-              >
-                Manage Project Access
-              </Button>
-            ) : null}
-          </>
-        ) : undefined} />
+          {isFull ? (
+            <Button
+              variant="secondary"
+              data-testid="manage-project-access-btn"
+              onClick={() => setAccessDialogOpen(true)}
+            >
+              Manage Project Access
+            </Button>
+          ) : null}
+        </>} />
 
       {localError ? (
         <div

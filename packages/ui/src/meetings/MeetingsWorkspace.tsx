@@ -259,12 +259,12 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
     const over = Date.parse(meeting.endsAt) < Date.now();
     const maySend = !isRestricted && meeting.permissions.canSendInvitations && meeting.hasPendingSend;
     const meetingActions = [
+      ...recordTools({ kind: 'meeting', id: meeting.id, title: meeting.title }),
       // After the Meeting it is seldom what somebody came for.
       ...(maySend && over ? [{ id: 'send', label: sendLabel(meeting), onSelect: () => setSending(true) }] : []),
       { id: 'copy-link', label: 'Copy link', onSelect: () => void onCopyLink(meeting.id).then(() => showToast('Link copied. It opens only for people who can already see this Meeting.'), () => setErrorBanner('The link could not be copied.')) },
       ...(isRestricted ? [] : pinItem({ kind: 'meeting', id: meeting.id, projectId: meeting.projectId ?? null, label: meeting.title })),
       ...(!isRestricted ? [{ id: 'board', label: 'Add to Board', onSelect: () => onAddToBoard(meeting) }] : []),
-      ...recordTools({ kind: 'meeting', id: meeting.id, title: meeting.title }),
       ...(!isRestricted && meeting.permissions.canTakeOverOrganiser ? [{ id: 'take-over', label: 'Become organiser', onSelect: () => attempt(actions.takeOver(meeting.id), 'You could not become the organiser.') }] : []),
       ...(!isRestricted && meeting.permissions.canCancel && meeting.status !== 'cancelled' ? [{ id: 'cancel', label: 'Cancel Meeting', onSelect: () => setPendingAction(removal.cancel) }] : []),
       ...(!isRestricted && meeting.permissions.canDelete ? [{ id: 'delete', label: 'Delete', onSelect: () => deleteScheduleItem(meeting, actions, setPendingAction, removal.trash, () => void onSelectMeeting(null), (cause) => setErrorBanner(messageOf(cause, 'It could not be deleted.'))) }] : [])
@@ -567,7 +567,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
     <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
       <PageHead level={scope === 'project' ? 2 : 1} title={scope === 'project' ? 'Project Meetings' : 'Meetings'} noteTestId={scope === 'project' ? 'project-meetings-orientation' : undefined}
         about={scope === 'project' ? 'project_project_meetings' : 'meetings'} note={scope === 'project' && loadState === 'ready' ? orientationSummary : null}
-        primaryAction={canCreate && !isRestricted ? (
+        tools={canCreate && !isRestricted ? (
           <Button variant="primary" title={workspaceShortcutLabel('createMeeting')} onClick={openNewMeeting}>
             + New Meeting
           </Button>

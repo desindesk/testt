@@ -12,7 +12,7 @@ import {
   QuickAccessObjectIcon
 } from '../components/Icons';
 import { AskSearchComposer } from './AskSearchComposer';
-import { PageNav, type PageNavProps } from './PageNav';
+import type { PageNavProps } from './PageNav';
 import { useShortcutHints, withShortcutHint } from '../components/workspaceShortcuts';
 import { GlobalHeader, type GlobalHeaderProps } from './GlobalHeader';
 import { ProfileMenu, type ProfileMenuProps } from './ProfileMenu';
@@ -547,7 +547,7 @@ export interface NonHomeShellProps extends MyWorkSidebarProps, Pick<AppSiderProp
 
 /** Every page but Home: Ant Design's Layout with the Sider on the left, and the header and the page beside it. */
 export const NonHomeShell: React.FC<NonHomeShellProps> = ({
-  header, pageNav, settingsMenu, sidebarOpen, mobile, fill, onToggleSidebar, onCloseSidebar, orgName, orgLogoUrl, account, orgLifecycle, role, onReviewSubscription, onSubmitAskSearch, children, ...sidebar
+  header, settingsMenu, sidebarOpen, mobile, fill, onToggleSidebar, onCloseSidebar, orgName, orgLogoUrl, account, orgLifecycle, role, onReviewSubscription, onSubmitAskSearch, children, ...sidebar
 }) => {
   const { token } = theme.useToken();
   const isAdminOrOwner = role === 'admin' || role === 'owner';
@@ -583,7 +583,6 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
             ) : null}
 
             {settingsMenu && mobile ? <SettingsRow {...settingsMenu} /> : null}
-            {pageNav ? <PageNav {...pageNav} /> : null}
             {children}
           </div>
           {onSubmitAskSearch ? <div className="cw-bottom-composer-bar"><AskSearchComposer variant="bottom" onSubmit={onSubmitAskSearch} /></div> : null}

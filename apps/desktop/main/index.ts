@@ -202,12 +202,14 @@ async function bootstrapDesktopApp(): Promise<void> {
   );
   // App registrations at the providers. They name this app and are no secret of a person. Without one, the folder that the
   // provider's own app keeps on this computer is used instead.
-  const cloudClient = (name: string) => {
-    const clientId = process.env[`CWOS_${name}_CLIENT_ID`]?.trim();
-    return clientId ? { clientId, clientSecret: process.env[`CWOS_${name}_CLIENT_SECRET`]?.trim() || undefined } : undefined;
-  };
+  const cloudClient = (id?: string, secret?: string) =>
+    id?.trim() ? { clientId: id.trim(), clientSecret: secret?.trim() || undefined } : undefined;
   const cloudAccounts = new CloudAccounts(localStore, {
-    clients: { google_drive: cloudClient('GOOGLE_DRIVE'), onedrive: cloudClient('ONEDRIVE'), dropbox: cloudClient('DROPBOX') },
+    clients: {
+      google_drive: cloudClient(process.env.CWOS_GOOGLE_DRIVE_CLIENT_ID, process.env.CWOS_GOOGLE_DRIVE_CLIENT_SECRET),
+      onedrive: cloudClient(process.env.CWOS_ONEDRIVE_CLIENT_ID),
+      dropbox: cloudClient(process.env.CWOS_DROPBOX_CLIENT_ID)
+    },
     openExternal: (url) => shell.openExternal(url)
   });
   const cloudAdapter = (connectionId: string, providerKind: CloudStorageProviderKind, accountId?: string) =>

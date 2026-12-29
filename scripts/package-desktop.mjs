@@ -37,7 +37,13 @@ await build({
   ...common,
   entryPoints: [path.join(desktop, 'main/index.ts')],
   outfile: path.join(stage, 'dist/main/index.js'),
-  define: { __CWOS_EDITION__: JSON.stringify(edition) }
+  define: {
+    __CWOS_EDITION__: JSON.stringify(edition),
+    ...Object.fromEntries([
+      'CWOS_GOOGLE_DRIVE_CLIENT_ID', 'CWOS_GOOGLE_DRIVE_CLIENT_SECRET',
+      'CWOS_ONEDRIVE_CLIENT_ID', 'CWOS_DROPBOX_CLIENT_ID'
+    ].map((key) => [`process.env.${key}`, JSON.stringify(process.env[key]?.trim() ?? '')]))
+  }
 });
 await build({ ...common, entryPoints: [path.join(desktop, 'preload/index.ts')], outfile: path.join(stage, 'dist/preload/index.js') });
 await build({ ...common, entryPoints: [path.join(desktop, 'utility/worker-entry.ts')], outfile: path.join(stage, 'dist/utility/worker-entry.js') });

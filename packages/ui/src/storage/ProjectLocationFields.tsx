@@ -2,7 +2,7 @@ import React from 'react';
 import { Alert, Select } from 'antd';
 import { Button } from '../components/Button';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { StorageProviderIcon } from '../projects/FileParts';
+import { StorageCardSelector } from './StorageCardSelector';
 import type { StorageLocationItem, StorageOverviewData } from './StorageConnectionsPanel';
 
 export type ProjectFolderMode = 'create_new' | 'use_existing';
@@ -25,10 +25,6 @@ export function effectiveProjectFolder(value: ProjectLocationValue, overview: St
   return overview.connections.find((item) => item.locationId === value.storage) ?? null;
 }
 
-const PROVIDER_NAME: Record<StorageLocationItem['provider'], string> = {
-  local_disk: 'Local Disk', nas: 'NAS', google_drive: 'Google Drive', onedrive: 'OneDrive', dropbox: 'Dropbox'
-};
-
 const joinPath = (folder: string, name: string) => {
   const separator = folder.includes('\\') ? '\\' : '/';
   return folder.endsWith(separator) ? folder + name : folder + separator + name;
@@ -39,7 +35,7 @@ const labelStyle: React.CSSProperties = { fontSize: 13, fontWeight: 500 };
 /** The name the Project gets. An existing folder gives it its own name. */
 export const newProjectNameOf = (value: ProjectLocationValue, typed: string) => (value.mode === 'use_existing' ? value.folder?.name ?? '' : typed).trim();
 
-/** Where a new Project is saved. An available storage and a chosen folder are different things, and shown as such. */
+/** Where a new Project is saved. Uses the shared Storage Card Selector across both creation modes (§10). */
 export const ProjectLocationFields: React.FC<{
   overview: StorageOverviewData | null;
   value: ProjectLocationValue;
@@ -49,7 +45,8 @@ export const ProjectLocationFields: React.FC<{
   busy: boolean;
   onChange: (next: ProjectLocationValue) => void;
   onChooseFolder: () => void;
-}> = ({ overview, value, projectName, nameField, busy, onChange, onChooseFolder }) => {
+  onManageStorage?: () => void;
+}> = ({ overview, value, projectName, nameField, busy, onChange, onChooseFolder, onManageStorage }) => {
   const folder = effectiveProjectFolder(value, overview);
   const recent = value.mode === 'create_new' && value.storage === 'local_disk' ? (overview?.recentFolders ?? []) : [];
   const choices = folder && !recent.some((item) => item.locationId === folder.locationId) ? [folder, ...recent] : recent;
@@ -68,30 +65,20 @@ export const ProjectLocationFields: React.FC<{
         ]}
       />
       {value.mode === 'create_new' ? nameField : null}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <span style={labelStyle}>Storage</span>
-        <Select
-          aria-label="Storage"
-          data-testid="new-project-storage"
+        <StorageCardSelector
+          overview={overview}
           value={value.storage}
-          onChange={(storage: string) => onChange({ ...value, storage, folder: null })}
-          options={[
-            { value: 'local_disk', label: <span className="cw-storage-badge"><StorageProviderIcon kind="local_disk" size={14} /> Local Disk</span> },
-            ...(overview?.connections ?? []).filter((item) => !item.account).map((item) => ({
-              value: item.locationId,
-              label: (
-                <span className="cw-storage-badge">
-                  <StorageProviderIcon kind={item.provider} size={14} />
-                  {PROVIDER_NAME[item.provider]}: {item.name}{item.state === 'connected' ? '' : item.state === 'read_only' ? ' (read-only)' : ' (not reachable)'}
-                </span>
-              ),
-              disabled: item.state !== 'connected'
-            }))
-          ]}
+          disabled={busy}
+          onChange={(storage) => onChange({ ...value, storage, folder: null })}
+          onManageStorage={onManageStorage}
+          testId="new-project-storage"
+          ariaLabel="Storage"
         />
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <span style={labelStyle}>Project folder destination</span>
+        <span style={labelStyle}>{value.mode === 'create_new' ? 'Project folder destination' : 'Existing Project folder destination'}</span>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
           {choices.length > 1 ? (
             <Select

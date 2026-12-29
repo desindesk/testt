@@ -306,49 +306,47 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
       <PageHead level={scope === 'project' ? 2 : 1} title={recovering ? 'Trash' : scope === 'project' ? 'Project Tasks' : 'Tasks'} noteTestId={scope === 'project' && !recovering ? 'project-tasks-orientation' : undefined}
         note={recovering ? 'Deleted Tasks stay here for 30 days.' : scope === 'project' && props.loadState === 'ready' ? orientation : null}
         about={recovering ? undefined : scope === 'project' ? 'project_project_tasks' : 'tasks'}
-        primaryAction={recovering ? (
+        tools={recovering ? (
           <Button onClick={() => { setRecovering(false); setChosen([]); }}><ArrowLeft size={14} /> Tasks</Button>
         ) : props.canCreateTask ? (
           <Button variant="primary" data-testid="new-task-btn" title={workspaceShortcutLabel('createTask')} onClick={openCreate}>
             + New Task
           </Button>
         ) : null}
-        secondaryTools={recovering ? undefined : (
-          <>
-            <ViewPanel ariaLabel="Task view">
-              <ViewSelect label="Group by" value={prefs.groupBy} onChange={(v) => savePrefs({ groupBy: v as TaskGroupBy })} options={[
-                ['due', 'Day'], ['status', 'Status'], ...(scope === 'my_work' ? ([['project', 'Project']] as const) : []), ['assignee', 'Assignee'], ['priority', 'Priority'], ['none', 'None']]} />
-              <ViewSelect label="Sort" value={prefs.sortBy === 'updated_at' ? 'due_date' : prefs.sortBy} onChange={(v) => savePrefs({ sortBy: v as TaskSortBy })} options={[
-                ['due_date', 'Due date'], ['priority', 'Priority'], ['title', 'Title']]} />
-              <Checkbox checked={prefs.showCompleted} onChange={(e) => savePrefs({ showCompleted: e.target.checked })}>Show done Tasks</Checkbox>
-              <ViewHeading>Filters</ViewHeading>
-              <ViewSelect label="Assignee" value={f.assigneeIds[0] ?? ''} onChange={(v) => setFilter({ assigneeIds: v ? [v] : [] })} options={[
-                ['', 'Anyone'], ['__unassigned__', 'Unassigned'], ...teams.map((t) => [t.teamId, `${t.name} (Team)`] as const), ...members.map((m) => [m.membershipId, m.displayName] as const)]} />
-              {scope === 'my_work' ? (
-                <ViewSelect label="Project" value={f.projectIds[0] ?? ''} onChange={(v) => setFilter({ projectIds: v ? [v] : [] })} options={[
-                  ['', 'Any Project'], ['__standalone__', 'No Project'], ...projects.map((p) => [p.projectId, p.name] as const)]} />
-              ) : null}
-              <ViewSelect label="Priority" value={f.priorities[0] ?? ''} onChange={(v) => setFilter({ priorities: v ? [v as TaskPriority] : [] })} options={[
-                ['', 'Any Priority'], ...TASK_PRIORITY_ORDER.map((p) => [p, TASK_PRIORITY_LABELS[p]] as const)]} />
-              <ViewSelect label="Due" value={f.due} onChange={(v) => setFilter({ due: v as TaskDueFilter })} options={Object.entries(DUE_LABELS)} />
-              <ViewSelect label="Status" value={f.statuses[0] ?? ''} onChange={(v) => setFilter({ statuses: v ? [v as TaskStatus] : [] })} options={[
-                ['', 'Any Status'], ...TASK_STATUS_ORDER.map((s) => [s, TASK_STATUS_LABELS[s]] as const)]} />
-              <ViewHeading>Columns</ViewHeading>
-              {(['status', 'project', 'assignee', 'due', 'priority'] as const).filter((c) => scope === 'my_work' || c !== 'project').map((c) => (
-                <Checkbox key={c} checked={prefs.visibleColumns[c]} onChange={(e) => savePrefs({ visibleColumns: { ...prefs.visibleColumns, [c]: e.target.checked } })}>
-                  {{ status: 'Status', project: 'Project', assignee: 'Assignee', due: 'Due', priority: 'Priority' }[c]}
-                </Checkbox>
-              ))}
-            </ViewPanel>
-            <TrashButton disabled={isOffline} onClick={() => {
-              setRecovering(true);
-              setCreating(false);
-              setChosen([]);
-              void props.onSelectTask(null);
-              void run(props.onLoadTrashed, 'Trash could not be loaded');
-            }} />
-          </>
-        )} />
+        secondaryTools={recovering ? null : <>
+          <ViewPanel ariaLabel="Task view">
+            <ViewSelect label="Group by" value={prefs.groupBy} onChange={(v) => savePrefs({ groupBy: v as TaskGroupBy })} options={[
+              ['due', 'Day'], ['status', 'Status'], ...(scope === 'my_work' ? ([['project', 'Project']] as const) : []), ['assignee', 'Assignee'], ['priority', 'Priority'], ['none', 'None']]} />
+            <ViewSelect label="Sort" value={prefs.sortBy} onChange={(v) => savePrefs({ sortBy: v as TaskSortBy })} options={[
+              ['due_date', 'Due date'], ['priority', 'Priority'], ['updated_at', 'Recently updated'], ['title', 'Title']]} />
+            <Checkbox checked={prefs.showCompleted} onChange={(e) => savePrefs({ showCompleted: e.target.checked })}>Show done Tasks</Checkbox>
+            <ViewHeading>Filters</ViewHeading>
+            <ViewSelect label="Assignee" value={f.assigneeIds[0] ?? ''} onChange={(v) => setFilter({ assigneeIds: v ? [v] : [] })} options={[
+              ['', 'Anyone'], ['__unassigned__', 'Unassigned'], ...teams.map((t) => [t.teamId, `${t.name} (Team)`] as const), ...members.map((m) => [m.membershipId, m.displayName] as const)]} />
+            {scope === 'my_work' ? (
+              <ViewSelect label="Project" value={f.projectIds[0] ?? ''} onChange={(v) => setFilter({ projectIds: v ? [v] : [] })} options={[
+                ['', 'Any Project'], ['__standalone__', 'No Project'], ...projects.map((p) => [p.projectId, p.name] as const)]} />
+            ) : null}
+            <ViewSelect label="Priority" value={f.priorities[0] ?? ''} onChange={(v) => setFilter({ priorities: v ? [v as TaskPriority] : [] })} options={[
+              ['', 'Any Priority'], ...TASK_PRIORITY_ORDER.map((p) => [p, TASK_PRIORITY_LABELS[p]] as const)]} />
+            <ViewSelect label="Due" value={f.due} onChange={(v) => setFilter({ due: v as TaskDueFilter })} options={Object.entries(DUE_LABELS)} />
+            <ViewSelect label="Status" value={f.statuses[0] ?? ''} onChange={(v) => setFilter({ statuses: v ? [v as TaskStatus] : [] })} options={[
+              ['', 'Any Status'], ...TASK_STATUS_ORDER.map((s) => [s, TASK_STATUS_LABELS[s]] as const)]} />
+            <ViewHeading>Columns</ViewHeading>
+            {(['status', 'project', 'assignee', 'due', 'priority'] as const).filter((c) => scope === 'my_work' || c !== 'project').map((c) => (
+              <Checkbox key={c} checked={prefs.visibleColumns[c]} onChange={(e) => savePrefs({ visibleColumns: { ...prefs.visibleColumns, [c]: e.target.checked } })}>
+                {{ status: 'Status', project: 'Project', assignee: 'Assignee', due: 'Due', priority: 'Priority' }[c]}
+              </Checkbox>
+            ))}
+          </ViewPanel>
+          <TrashButton disabled={isOffline} onClick={() => {
+            setRecovering(true);
+            setCreating(false);
+            setChosen([]);
+            void props.onSelectTask(null);
+            void run(props.onLoadTrashed, 'Trash could not be loaded');
+          }} />
+        </>} />
 
       {error ? <Notice kind="error" onDismiss={() => setError(null)}>{error}</Notice> : null}
       {conflicts.map((c) => (

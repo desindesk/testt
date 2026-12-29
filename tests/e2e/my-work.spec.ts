@@ -34,18 +34,20 @@ test('My Work has three views with one switch, and the search of the header filt
   await expect(page.getByTestId('mywork-projects')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add files in the desktop app' })).toHaveCount(0);
   await page.goto(`/workspace/others?folder=${mine.references['Materials/Stone']}`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Stone' })).toBeVisible();
-  await expect(search(page)).toHaveAttribute('placeholder', 'Search in Stone');
-  // Standalone Up button and breadcrumbs removed (§10, §25); Back and Forward navigate cleanly.
-  await expect(page.getByTestId('page-up')).toHaveCount(0);
+  // Universal breadcrumb & Up removal: no page-nav, no storage breadcrumbs, no page-up.
   await expect(page.getByTestId('page-nav')).toHaveCount(0);
-  await page.goto(`/workspace/others?folder=${mine.references.Materials}`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Materials' })).toBeVisible();
-  // Back and Forward are arrows without words.
+  await expect(page.getByTestId('ws-storage-breadcrumbs')).toHaveCount(0);
+  await expect(page.getByTestId('page-up')).toHaveCount(0);
+  await expect(search(page)).toHaveAttribute('placeholder', 'Search in Stone');
+  // Back steps up to parent folder; opening Stone and pressing Back/Forward exercises history cleanly.
   await page.getByTestId('page-back').click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Stone' })).toBeVisible();
+  await expect(search(page)).toHaveAttribute('placeholder', 'Search in Materials');
+  await page.locator(`[data-row="${mine.references['Materials/Stone']}"]`).dblclick();
+  await expect(search(page)).toHaveAttribute('placeholder', 'Search in Stone');
+  await page.getByTestId('page-back').click();
+  await expect(search(page)).toHaveAttribute('placeholder', 'Search in Materials');
   await page.getByTestId('page-forward').click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Materials' })).toBeVisible();
+  await expect(search(page)).toHaveAttribute('placeholder', 'Search in Stone');
   await expect(page.getByTestId('page-forward')).toBeDisabled();
   await expect(page.getByTestId('page-back')).toHaveText('');
 

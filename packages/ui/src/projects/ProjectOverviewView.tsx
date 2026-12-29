@@ -666,9 +666,9 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                 triggerLabel="⋯"
                 ariaLabel="Note actions"
                 items={[
+                  ...recordTools({ kind: 'note', id: activeNoteId!, title: editorTitle }),
                   ...pinItem({ kind: 'project_note', id: activeNoteId!, projectId, label: editorTitle }),
                   ...(onCopyLink ? [{ id: 'copy-link', label: 'Copy Link', onSelect: () => onCopyLink(activeNoteId!) }] : []),
-                  ...recordTools({ kind: 'note', id: activeNoteId!, title: editorTitle }),
                   ...(canEdit ? [{ id: 'keep', label: isKept('note', activeNoteId!) ? 'Remove from top' : 'Keep at top', onSelect: () => onToggleKept({ kind: 'note', id: activeNoteId! }, !isKept('note', activeNoteId!)) },
                   { id: 'delete-note', label: 'Delete Note', onSelect: () => void handleConfirmDeleteNote() }] : [])
                 ]}
@@ -922,15 +922,15 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
       >
         {renderConflictsPanel()}
         <PageHead level={2} title={showingRecentlyDeleted ? 'Trash' : 'Notes'} note={showingRecentlyDeleted ? 'Deleted Notes stay here for 30 days.' : null} about={showingRecentlyDeleted ? undefined : 'notes'}
-          primaryAction={showingRecentlyDeleted ? (
+          tools={showingRecentlyDeleted ? (
             <Button variant="secondary" onClick={() => setShowingRecentlyDeleted(false)}><ArrowLeft size={14} /> Notes</Button>
-          ) : canEdit ? (
-            <Button variant="primary" data-testid="notes-list-new-note-btn" title={workspaceShortcutLabel('createNote')} onClick={openNewNoteEditor}>
-              + New Note
-            </Button>
-          ) : null}
-          secondaryTools={showingRecentlyDeleted ? undefined : (
+          ) : (
             <>
+              {canEdit ? (
+                <Button variant="primary" data-testid="notes-list-new-note-btn" title={workspaceShortcutLabel('createNote')} onClick={openNewNoteEditor}>
+                  + New Note
+                </Button>
+              ) : null}
             {/* Categories menu */}
             <div ref={categoryMenuRef} style={{ position: 'relative' }}>
               <Button

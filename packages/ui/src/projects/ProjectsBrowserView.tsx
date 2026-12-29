@@ -11,9 +11,9 @@ import {
   ArrowUpIcon,
   BoardsIcon,
   DeleteIcon,
-  DetailsViewIcon,
   EditIcon,
   ExternalSquare,
+  FileTextOutlinedIcon,
   FolderIcon,
   LinkIcon,
   MoveIcon,
@@ -22,7 +22,6 @@ import {
   PinIcon,
   PinnedIcon,
   RestoreRecordIcon,
-  SectionIcon,
   SettingsIcon,
   SortAscIcon,
   SortDescIcon,
@@ -40,6 +39,7 @@ import {
   runSelectionShortcut,
   type MenuItem
 } from '../components/Overlays';
+import { ManageSectionsDialog } from '../components/ManageSectionsDialog';
 import { PinToggle } from '../components/PinToggle';
 import { SelectionBar } from '../components/SelectionBar';
 import { ContextualState } from '../components/StructureAndForms';
@@ -56,7 +56,7 @@ import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { formatDate } from '../components/dateTime';
 import { EditProjectDialog } from './EditProjectDialog';
 import { StorageProviderBadge } from './FileParts';
-import { computeTrashRetention, getSubsectionDepth, naturalCollator, sortProjects, sortTrashedProjects } from './projectsHelpers';
+import { computeTrashRetention, naturalCollator, sortProjects, sortTrashedProjects } from './projectsHelpers';
 import type { ProjectBrowserItem, ProjectLifecycleState, ProjectSectionModel, ProjectSubsectionModel } from './ProjectsTypes';
 
 export interface ProjectsBrowserViewProps {
@@ -92,7 +92,7 @@ export interface ProjectsBrowserViewProps {
   onCreateSection?: (name: string) => Promise<void> | void;
   onRenameSection?: (sectionId: string, name: string, expectedRevision: number) => Promise<void> | void;
   onDeleteSection?: (sectionId: string) => Promise<void> | void;
-  onCreateSubsection?: (sectionId: string, name: string, parentSubsectionId?: string | null) => Promise<void> | void;
+  onCreateSubsection?: (sectionId: string, name: string) => Promise<void> | void;
   onRenameSubsection?: (subsectionId: string, name: string, expectedRevision: number) => Promise<void> | void;
   onDeleteSubsection?: (subsectionId: string) => Promise<void> | void;
   onReorderHierarchy?: (payload: { sectionIds?: string[]; sectionId?: string; subsectionIds?: string[] }) => Promise<void> | void;
@@ -125,12 +125,11 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   isOffline = false, onOpenNewProject, onOpenProject, onOpenProjectSettings, onOpenOriginalLocation, onOpenStorageConnections,
   pinnedProjectIds, onTogglePinProject, onCreateSection, onRenameSection, onDeleteSection, onCreateSubsection, onRenameSubsection,
   onDeleteSubsection, onReorderHierarchy, onMoveProject, onArchiveProject, onExportProject, onExportProjects, onUpdateProject,
-  onEditProjectInformation: _onEditProjectInformation, onCopyProjectLink, onAddProjectToBoard, onTrashProject, onRestoreProject, onPermanentlyDeleteProject
+  onEditProjectInformation, onCopyProjectLink, onAddProjectToBoard, onTrashProject, onRestoreProject, onPermanentlyDeleteProject
 }) => {
   const phone = useNarrow();
   const [newSectionName, setNewSectionName] = useState('');
   const [addingSection, setAddingSection] = useState(false);
-  const [displaySettingsOpen, setDisplaySettingsOpen] = useState(false);
   const [sectionManagementOpen, setSectionManagementOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [moveTargets, setMoveTargets] = useState<ProjectBrowserItem[]>([]);
@@ -138,12 +137,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const [moveSubsectionId, setMoveSubsectionId] = useState<string>('');
   const [trashTarget, setTrashTarget] = useState<ProjectBrowserItem | null>(null);
   const [permanentDeleteTargets, setPermanentDeleteTargets] = useState<ProjectBrowserItem[]>([]);
-  const [addSubTarget, setAddSubTarget] = useState<{
-    sectionId: string;
-    parentSubsectionId: string | null;
-    parentName: string;
-    isLevel3: boolean;
-  } | null>(null);
+  const [addSubTarget, setAddSubTarget] = useState<ProjectSectionModel | null>(null);
   const [addSubName, setAddSubName] = useState('');
   const [renameSectionTarget, setRenameSectionTarget] = useState<ProjectSectionModel | null>(null);
   const [renameSectionValue, setRenameSectionValue] = useState('');
@@ -219,7 +213,6 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const manage = canManageHierarchy && !readOnlyOrg && lifecycleFilter === 'active';
   const openSection = sortedSections.find((s) => s.id === folderId);
   const openSubsection = sortedSubsections.find((s) => s.id === folderId);
-  const openSubsectionDepth = openSubsection ? getSubsectionDepth(openSubsection, sortedSubsections) : null;
   const known = useMemo(() => new Set(sections.map((s) => s.id)), [sections]);
   const knownSub = useMemo(() => new Set(subsections.map((s) => s.id)), [subsections]);
   const placeOf = (p: ProjectBrowserItem) =>
@@ -231,11 +224,8 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
 
   type NestedSubsectionNode = {
     folder: Extract<Folder, { kind: 'subsection' }>;
-    depthLevel: 2 | 3;
     count: number;
-    subCount: number;
-    directProjects: ProjectBrowserItem[];
-    subsections: NestedSubsectionNode[];
+    projects: ProjectBrowserItem[];
   };
   type NestedSectionNode = {
     folder: Extract<Folder, { kind: 'section' }>;
@@ -246,10 +236,11 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   };
 
   /**
-   * 3-level organisational hierarchy (§09 & §20):
-   * Level 1: Section
-   * Level 2: Subsection (direct Projects first, then Level 3 Nested Subsections)
-   * Level 3: Nested Subsection (direct Projects only; no Level 4 permitted)
+   * Hierarchy order (§20):
+   * 1. Parent Section (Ant Design outer Collapse panel)
+   * 2. Direct Projects belonging to Parent Section
+   * 3. Subsections belonging to Parent Section (Ant Design nested Collapse inside parent panel)
+   * 4. Direct Projects belonging to each Subsection
    */
   const { rows, folderIds, nestedSections, openSectionSubs, rootProjects } = useMemo(() => {
     const list: Row[] = [];
@@ -273,76 +264,54 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
       for (const project of inside.get(id) ?? []) list.push({ project, depth });
     };
 
-    const buildSubNode = (sub: ProjectSubsectionModel, depth: number, addRows: boolean): NestedSubsectionNode | null => {
-      const depthLevel = getSubsectionDepth(sub, sortedSubsections);
-      const childSubs = depthLevel === 2
-        ? sortedSubsections.filter((s) => s.sectionId === sub.sectionId && s.parentSubsectionId === sub.id)
-        : [];
-      const directProjects = inside.get(sub.id) ?? [];
-      const builtChildren: NestedSubsectionNode[] = [];
-      const expanded = narrowed || !folded.has(sub.id);
-      const totalCount = directProjects.length + childSubs.reduce((sum, child) => sum + (inside.get(child.id)?.length ?? 0), 0);
-      if (!totalCount && (narrowed || !canManageHierarchy)) return null;
+    const buildSubNode = (sub: ProjectSubsectionModel, depth: number): NestedSubsectionNode | null => {
+      const subProjects = inside.get(sub.id) ?? [];
+      if (!subProjects.length && (narrowed || !canManageHierarchy)) return null;
       folders.push(sub.id);
       const subFolder: Extract<Folder, { kind: 'subsection' }> = { kind: 'subsection', model: sub };
-      if (addRows) {
-        list.push({ folder: subFolder, depth, count: totalCount, folders: childSubs.length });
-        if (expanded) {
-          // Direct Projects appear BEFORE Nested Subsections (§20)
-          putProjects(sub.id, depth + 1);
-        }
-      }
-      for (const child of childSubs) {
-        const node = buildSubNode(child, depth + 1, addRows && expanded);
-        if (node) builtChildren.push(node);
-      }
-      return {
-        folder: subFolder,
-        depthLevel,
-        count: totalCount,
-        subCount: builtChildren.length,
-        directProjects,
-        subsections: builtChildren
-      };
+      list.push({ folder: subFolder, depth, count: subProjects.length, folders: 0 });
+      const expanded = narrowed || !folded.has(sub.id);
+      if (expanded) putProjects(sub.id, depth + 1);
+      return { folder: subFolder, count: subProjects.length, projects: subProjects };
     };
 
     const buildSectionNode = (section: ProjectSectionModel): NestedSectionNode | null => {
-      const allSecSubs = sortedSubsections.filter((sub) => sub.sectionId === section.id);
-      const topSubs = allSecSubs.filter((sub) => !sub.parentSubsectionId);
+      const subs = sortedSubsections.filter((sub) => sub.sectionId === section.id);
       const directProjects = inside.get(section.id) ?? [];
-      const count = directProjects.length + allSecSubs.reduce((sum, sub) => sum + (inside.get(sub.id)?.length ?? 0), 0);
+      const count = directProjects.length + subs.reduce((sum, sub) => sum + (inside.get(sub.id)?.length ?? 0), 0);
       if (!count && (narrowed || !canManageHierarchy)) return null;
       folders.push(section.id);
       const secFolder: Extract<Folder, { kind: 'section' }> = { kind: 'section', model: section };
-      list.push({ folder: secFolder, depth: 0, count, folders: topSubs.length });
+      list.push({ folder: secFolder, depth: 0, count, folders: subs.length });
       const expanded = narrowed || !folded.has(section.id);
       const builtSubs: NestedSubsectionNode[] = [];
       if (expanded) {
         // Direct Projects appear BEFORE Subsections (§20)
         putProjects(section.id, 1);
+        for (const sub of subs) {
+          const node = buildSubNode(sub, 1);
+          if (node) builtSubs.push(node);
+        }
+      } else {
+        // Still compute visible subsections count/structure for Collapse metadata without adding collapsed rows to flat rowIds
+        for (const sub of subs) {
+          const subProjects = inside.get(sub.id) ?? [];
+          if (!subProjects.length && (narrowed || !canManageHierarchy)) continue;
+          builtSubs.push({ folder: { kind: 'subsection', model: sub }, count: subProjects.length, projects: subProjects });
+        }
       }
-      for (const sub of topSubs) {
-        const node = buildSubNode(sub, 1, expanded);
-        if (node) builtSubs.push(node);
-      }
-      return { folder: secFolder, count, subCount: builtSubs.length, directProjects, subsections: builtSubs };
+      return { folder: secFolder, count, subCount: subs.length, directProjects, subsections: builtSubs };
     };
 
     if (openSubsection) {
       flatProjects = inside.get(openSubsection.id) ?? [];
       putProjects(openSubsection.id, 0);
-      if (openSubsectionDepth === 2) {
-        for (const child of sortedSubsections.filter((s) => s.sectionId === openSubsection.sectionId && s.parentSubsectionId === openSubsection.id)) {
-          const node = buildSubNode(child, 0, true);
-          if (node) openSubs.push(node);
-        }
-      }
     } else if (openSection) {
-      // Dedicated Section page: direct Projects first, then Level 2 Subsections (with nested Level 3) (§20)
+      // Dedicated Section page: direct Projects first, then Subsections in Ant Design Collapse (§20)
       flatProjects = inside.get(openSection.id) ?? [];
       putProjects(openSection.id, 0);
-      for (const sub of sortedSubsections.filter((s) => s.sectionId === openSection.id && !s.parentSubsectionId)) {
-        const node = buildSubNode(sub, 0, true);
+      for (const sub of sortedSubsections.filter((s) => s.sectionId === openSection.id)) {
+        const node = buildSubNode(sub, 0);
         if (node) openSubs.push(node);
       }
     } else {
@@ -355,7 +324,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
     }
 
     return { rows: list, folderIds: folders, nestedSections: secNodes, openSectionSubs: openSubs, rootProjects: flatProjects };
-  }, [shown, lifecycleFilter, sortedSections, sortedSubsections, openSection, openSubsection, openSubsectionDepth, folded, narrowed, canManageHierarchy, known, knownSub]);
+  }, [shown, lifecycleFilter, sortedSections, sortedSubsections, openSection, openSubsection, folded, narrowed, canManageHierarchy, known, knownSub]);
 
   const idOf = (row: Row) => ('project' in row ? row.project.id : row.folder.model.id);
   const rowIds = rows.map(idOf);
@@ -418,19 +387,10 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   };
   const reorder = async (list: Array<{ id: string }>, index: number, by: -1 | 1, sectionId?: string) => {
     if (!onReorderHierarchy || !list[index + by]) return;
-    const reorderedGroup = moveItem(list.map((item) => item.id), index, index + by);
+    const ids = moveItem(list.map((item) => item.id), index, index + by);
     setBusy(true);
     try {
-      if (sectionId) {
-        const groupSet = new Set(reorderedGroup);
-        let cursor = 0;
-        const fullSectionSubIds = sortedSubsections
-          .filter((s) => s.sectionId === sectionId)
-          .map((s) => (groupSet.has(s.id) ? reorderedGroup[cursor++]! : s.id));
-        await onReorderHierarchy({ sectionId, subsectionIds: fullSectionSubIds });
-      } else {
-        await onReorderHierarchy({ sectionIds: reorderedGroup });
-      }
+      await onReorderHierarchy(sectionId ? { sectionId, subsectionIds: ids } : { sectionIds: ids });
     } finally {
       setBusy(false);
     }
@@ -549,7 +509,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
 
     if (!trashed) add('open', 'open', 'Open', <FolderIcon size={14} />, () => onOpenProject(project.id), { hint: 'Enter' });
     if (!trashed && onOpenOriginalLocation) {
-      add('open', 'open-location', 'Open Original Location', <OpenFolderIcon size={14} />, () => void onOpenOriginalLocation(project.id, project.name), {
+      add('open', 'open-location', 'Show Source Location', <OpenFolderIcon size={14} />, () => void onOpenOriginalLocation(project.id, project.name), {
         testId: `project-open-location-${project.id}`
       });
     }
@@ -568,6 +528,9 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
     }
     if (onOpenProjectSettings && !trashed) {
       add('edit', 'settings', 'Project Settings', <SettingsIcon size={14} />, () => onOpenProjectSettings(project.id));
+    }
+    if (canEdit && onEditProjectInformation) {
+      add('edit', 'information', 'Edit Project information', <FileTextOutlinedIcon size={14} />, () => onEditProjectInformation(project.id));
     }
     if (onExportProject && project.effectiveAccess === 'full' && !trashed && !isOffline) {
       add('manage', 'export', 'Export Project Data', <ExternalSquare size={14} />, () => onExportProject(project.id, project.name));
@@ -591,35 +554,21 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
     return items.map((item) => (OFTEN.has(item.id) ? item : { ...item, seldom: true }));
   };
 
-  /** Section & Subsection Context Menu (§18, §08, §09): icons + labels, disabled edge states, max 3 levels, red Remove. */
+  /** Section & Subsection Context Menu (§18): every action has a meaningful icon, label, disabled edge states, and red Remove. */
   const folderMenu = ({ kind, model }: Folder): MenuItem[] => {
     const items: MenuItem[] = [
       { id: 'open', group: 'open', label: 'Open', icon: <OpenFolderIcon size={14} />, hint: 'Enter', onSelect: () => onOpenFolder?.(model.id) }
     ];
     if (!manage) return items;
-    const subDepth = kind === 'subsection' ? getSubsectionDepth(model, sortedSubsections) : 1;
-    const list =
-      kind === 'section'
-        ? sortedSections
-        : sortedSubsections.filter(
-            (sub) => sub.sectionId === model.sectionId && (sub.parentSubsectionId ?? null) === (model.parentSubsectionId ?? null)
-          );
+    const list = kind === 'section' ? sortedSections : sortedSubsections.filter((sub) => sub.sectionId === model.sectionId);
     const at = list.findIndex((one) => one.id === model.id);
-    // Allow Add Subsection on Level 1 Section and Level 2 Subsection only; never on Level 3 Nested Subsection (§08, §09).
-    if (onCreateSubsection && (kind === 'section' || subDepth < 3)) {
+    if (kind === 'section' && onCreateSubsection) {
       items.push({
         id: 'add-sub',
         group: 'structure',
         label: 'Add Subsection',
         icon: <AddSubsectionIcon size={14} />,
-        onSelect: () => {
-          setAddSubTarget(
-            kind === 'section'
-              ? { sectionId: model.id, parentSubsectionId: null, parentName: model.name, isLevel3: false }
-              : { sectionId: model.sectionId, parentSubsectionId: model.id, parentName: model.name, isLevel3: true }
-          );
-          setAddSubName('');
-        }
+        onSelect: () => { setAddSubTarget(model); setAddSubName(''); }
       });
     }
     if (onReorderHierarchy) {
@@ -980,7 +929,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         aria-expanded={open}
         aria-selected={selected.includes(id)}
         className="cw-collapse-header-row"
-        data-depth={Math.min(depth, 2)}
+        data-depth={Math.min(depth, 1)}
         data-kind={folder.kind}
         data-row={id}
         data-testid={`hierarchy-${folder.kind}-${id}`}
@@ -1076,17 +1025,10 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
     const subItems: CollapseProps['items'] = subs.map((subNode) => ({
       key: subNode.folder.model.id,
       className: 'cw-subsection-collapse-panel cw-gallery-group',
-      label: renderCollapseHeader(subNode.folder, depth, subNode.count, subNode.subCount),
-      children: (
-        <div className="cw-section-collapse-body">
-          {/* Direct Projects appear BEFORE nested Level 3 Subsections (§20) */}
-          {renderProjectCollection(subNode.directProjects, depth + 1, true)}
-          {subNode.subsections.length > 0 ? renderSubsectionsCollapse(subNode.subsections, depth + 1) : null}
-          {subNode.directProjects.length === 0 && subNode.subsections.length === 0 ? (
-            <p className="cw-collapse-empty">No Projects in this Subsection yet.</p>
-          ) : null}
-        </div>
-      )
+      label: renderCollapseHeader(subNode.folder, depth, subNode.count, 0),
+      children: subNode.projects.length > 0
+        ? renderProjectCollection(subNode.projects, depth + 1, true)
+        : <p className="cw-collapse-empty">No Projects in this Subsection yet.</p>
     }));
     return (
       <Collapse
@@ -1182,14 +1124,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const eligibleExportProjects = projects.filter((p) => (p.lifecycle ?? 'active') !== 'trashed' && p.effectiveAccess === 'full');
 
   const sectionProjectCount = openSubsection
-    ? (() => {
-        const childSubIds = new Set(
-          sortedSubsections
-            .filter((s) => s.parentSubsectionId === openSubsection.id)
-            .map((s) => s.id)
-        );
-        return shown.filter((p) => p.subsectionId === openSubsection.id || (p.subsectionId && childSubIds.has(p.subsectionId))).length;
-      })()
+    ? shown.filter((p) => p.subsectionId === openSubsection.id).length
     : openSection
       ? shown.filter((p) => p.sectionId === openSection.id).length
       : 0;
@@ -1215,20 +1150,12 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
           onSelect: () => onExportProjects()
         }]
       : []),
-    {
-      id: 'display',
-      group: 'preferences',
-      label: 'Project Display Settings',
-      icon: <DetailsViewIcon size={14} />,
-      testId: 'projects-settings-display',
-      onSelect: () => setDisplaySettingsOpen(true)
-    },
     ...(manage
       ? [{
           id: 'sections',
           group: 'preferences',
           label: 'Manage Sections',
-          icon: <SectionIcon size={14} />,
+          icon: <SettingsIcon size={14} />,
           testId: 'projects-settings-sections',
           onSelect: () => setSectionManagementOpen(true)
         }]
@@ -1272,156 +1199,117 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
     : isArchived
       ? 'Archived Projects remain viewable read-only until restored.'
       : openSubsection
-        ? `${openSubsectionDepth === 3 ? 'Nested Subsection' : 'Subsection'} · ${sectionProjectCount} ${sectionProjectCount === 1 ? 'Project' : 'Projects'}`
+        ? `Subsection · ${sectionProjectCount} ${sectionProjectCount === 1 ? 'Project' : 'Projects'}`
         : openSection
           ? `Section · ${sectionProjectCount} ${sectionProjectCount === 1 ? 'Project' : 'Projects'}`
           : null;
-
-  // Context-aware Section / Subsection creation button (§08, §09):
-  // - Projects root -> + Add Section
-  // - Inside Level 1 Section or Level 2 Subsection -> + Add Subsection
-  // - Inside Level 3 Nested Subsection (max depth) -> hidden
-  const hierarchyCreateButton = (() => {
-    if (!manage) return null;
-    if (openSubsection) {
-      if (openSubsectionDepth === 3 || !onCreateSubsection) return null;
-      return (
-        <Tooltip title="Create a Nested Subsection inside this Subsection">
-          <Button
-            data-testid="add-subsection-open"
-            onClick={() => {
-              setAddSubTarget({
-                sectionId: openSubsection.sectionId,
-                parentSubsectionId: openSubsection.id,
-                parentName: openSubsection.name,
-                isLevel3: true
-              });
-              setAddSubName('');
-            }}
-          >
-            + Add Subsection
-          </Button>
-        </Tooltip>
-      );
-    }
-    if (openSection) {
-      if (!onCreateSubsection) return null;
-      return (
-        <Tooltip title="Create a Subsection inside this Section">
-          <Button
-            data-testid="add-subsection-open"
-            onClick={() => {
-              setAddSubTarget({
-                sectionId: openSection.id,
-                parentSubsectionId: null,
-                parentName: openSection.name,
-                isLevel3: false
-              });
-              setAddSubName('');
-            }}
-          >
-            + Add Subsection
-          </Button>
-        </Tooltip>
-      );
-    }
-    if (!onCreateSection) return null;
-    return (
-      <Tooltip title="Organise Projects into a new Section">
-        <Button data-testid="add-section-open" onClick={() => { setNewSectionName(''); setAddingSection(true); }}>
-          + Add Section
-        </Button>
-      </Tooltip>
-    );
-  })();
-
-  const archiveToolbarIcon = onChangeLifecycleFilter ? (
-    <Tooltip title={isArchived ? 'Return to active Projects' : counts.archived ? `Archived Projects (${counts.archived})` : 'Archived Projects'}>
-      <AntButton
-        type="text"
-        className={isArchived ? 'cw-toolbar-icon-btn cw-toolbar-icon-active' : 'cw-toolbar-icon-btn'}
-        aria-label="Archived Projects"
-        aria-pressed={isArchived}
-        data-testid="projects-filter-archived"
-        icon={<ArchiveIcon size={16} />}
-        onClick={() => onChangeLifecycleFilter(isArchived ? 'active' : 'archived')}
-      />
-    </Tooltip>
-  ) : null;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
       <PageHead
         toolsLabel="Projects tools"
+        secondaryToolsLabel="Projects secondary tools"
+        secondaryToolsTestId="projects-secondary-toolbar"
         title={pageTitle}
         note={pageNote}
         about={lifecycleFilter !== 'active' || openSection || openSubsection ? undefined : 'projects'}
-        primaryAction={isTrash ? (
-          <Tooltip title="Return to Projects">
-            <Button data-testid="projects-filter-active" onClick={() => { setSelected([]); onChangeLifecycleFilter?.('active'); }}>
-              <ArrowLeft size={14} /> Projects
-            </Button>
-          </Tooltip>
-        ) : isArchived ? (
-          <Tooltip title="Return to active Projects">
-            <Button data-testid="projects-filter-active" onClick={() => onChangeLifecycleFilter?.('active')}>
-              <ArrowLeft size={14} /> Projects
-            </Button>
-          </Tooltip>
-        ) : canCreateProject && onOpenNewProject ? (
-          <Tooltip title="Create a Project in your storage">
-            <Button variant="primary" data-testid="new-project-button" onClick={onOpenNewProject}>
-              + New Project
-            </Button>
-          </Tooltip>
-        ) : null}
-        archiveControl={!isTrash ? archiveToolbarIcon : undefined}
-        secondaryToolsLabel={isTrash ? 'Trash view tools' : 'Projects secondary tools'}
-        secondaryToolsTestId={isTrash ? 'trash-secondary-toolbar' : 'projects-secondary-toolbar'}
-        secondaryTools={isTrash ? (
-          <ViewPanel ariaLabel="Trash View" tooltip="Change layout, sorting and visible information" testId="trash-view">
-            <LayoutChoice value={tiles ? 'tiles' : 'details'} onChange={(trashViewMode) => onChangeView?.({ trashViewMode })} />
-            <ViewChoice<TrashSortBy>
-              heading="Sort by"
-              value={trashSortBy}
-              onChange={(next) => onChangeView?.({ trashSortBy: next })}
-              options={[
-                { id: 'name', label: 'Project name', testId: 'trash-sort-name' },
-                { id: 'deleted_at', label: 'Date deleted', testId: 'trash-sort-deleted' },
-                { id: 'remaining', label: 'Remaining time', testId: 'trash-sort-remaining' }
-              ]}
-            />
-            <ViewChoice<'asc' | 'desc'>
-              heading="Order"
-              value={trashSortDirection}
-              onChange={(next) => onChangeView?.({ trashSortDirection: next })}
-              options={[
-                { id: 'asc', testId: 'trash-order-asc', label: <span className="cw-view-option"><SortAscIcon size={13} /> Ascending</span> },
-                { id: 'desc', testId: 'trash-order-desc', label: <span className="cw-view-option"><SortDescIcon size={13} /> Descending</span> }
-              ]}
-            />
-            <ShowChoice
-              heading="Show"
-              options={[
-                ['description', 'Description'],
-                ['storage', 'Storage'],
-                ['original_section', 'Original Section']
-              ]}
-              shown={(id) => (id === 'description' ? trashShowDescription : id === 'storage' ? trashShowStorage : trashShowOriginalSection)}
-              onToggle={(id, on) =>
-                onChangeView?.(
-                  id === 'description'
-                    ? { trashShowDescription: on }
-                    : id === 'storage'
-                      ? { trashShowStorage: on }
-                      : { trashShowOriginalSection: on }
-                )
-              }
-            />
-          </ViewPanel>
-        ) : lifecycleFilter === 'active' ? (
+        tools={isTrash ? (
           <>
-            {hierarchyCreateButton}
+            <Tooltip title="Return to Projects">
+              <Button data-testid="projects-filter-active" onClick={() => { setSelected([]); onChangeLifecycleFilter?.('active'); }}>
+                <ArrowLeft size={14} /> Projects
+              </Button>
+            </Tooltip>
+            {shown.length > 0 ? (
+              <Tooltip title={allTrashSelected ? 'Deselect all trashed Projects' : 'Select all trashed Projects'}>
+                <Button
+                  data-testid="trash-select-all"
+                  onClick={() => setSelected(allTrashSelected ? [] : shown.map((p) => p.id))}
+                >
+                  {allTrashSelected ? 'Deselect All' : 'Select All'}
+                </Button>
+              </Tooltip>
+            ) : null}
+            <ViewPanel ariaLabel="Trash View" tooltip="Change layout, sorting and visible information" testId="trash-view">
+              <LayoutChoice value={tiles ? 'tiles' : 'details'} onChange={(trashViewMode) => onChangeView?.({ trashViewMode })} />
+              <ViewChoice<TrashSortBy>
+                heading="Sort by"
+                value={trashSortBy}
+                onChange={(next) => onChangeView?.({ trashSortBy: next })}
+                options={[
+                  { id: 'name', label: 'Project name', testId: 'trash-sort-name' },
+                  { id: 'deleted_at', label: 'Date deleted', testId: 'trash-sort-deleted' },
+                  { id: 'remaining', label: 'Remaining time', testId: 'trash-sort-remaining' }
+                ]}
+              />
+              <ViewChoice<'asc' | 'desc'>
+                heading="Order"
+                value={trashSortDirection}
+                onChange={(next) => onChangeView?.({ trashSortDirection: next })}
+                options={[
+                  { id: 'asc', testId: 'trash-order-asc', label: <span className="cw-view-option"><SortAscIcon size={13} /> Ascending</span> },
+                  { id: 'desc', testId: 'trash-order-desc', label: <span className="cw-view-option"><SortDescIcon size={13} /> Descending</span> }
+                ]}
+              />
+              <ShowChoice
+                heading="Show"
+                options={[
+                  ['description', 'Description'],
+                  ['storage', 'Storage'],
+                  ['original_section', 'Original Section']
+                ]}
+                shown={(id) => (id === 'description' ? trashShowDescription : id === 'storage' ? trashShowStorage : trashShowOriginalSection)}
+                onToggle={(id, on) =>
+                  onChangeView?.(
+                    id === 'description'
+                      ? { trashShowDescription: on }
+                      : id === 'storage'
+                        ? { trashShowStorage: on }
+                        : { trashShowOriginalSection: on }
+                  )
+                }
+              />
+            </ViewPanel>
+          </>
+        ) : isArchived ? (
+          <>
+            <Tooltip title="Return to active Projects">
+              <Button data-testid="projects-filter-active" onClick={() => onChangeLifecycleFilter?.('active')}>
+                <ArrowLeft size={14} /> Projects
+              </Button>
+            </Tooltip>
+            <Tooltip title="Viewing archived Projects">
+              <AntButton
+                type="text"
+                className="cw-toolbar-icon-btn cw-toolbar-icon-active"
+                aria-label="Archived Projects"
+                aria-pressed
+                data-testid="projects-filter-archived"
+                icon={<ArchiveIcon size={16} />}
+                onClick={() => onChangeLifecycleFilter?.('active')}
+              />
+            </Tooltip>
+          </>
+        ) : (
+          /* Row 1 right: Primary + New Project button aligned horizontally with Projects heading */
+          canCreateProject && onOpenNewProject ? (
+            <Tooltip title="Create a Project in your storage">
+              <Button variant="primary" data-testid="new-project-button" onClick={onOpenNewProject}>
+                + New Project
+              </Button>
+            </Tooltip>
+          ) : null
+        )}
+        secondaryTools={lifecycleFilter === 'active' ? (
+          /* Row 2 right: Secondary toolbar (+ Add Section | View ▾ | Settings Icon) */
+          <>
+            {manage && onCreateSection ? (
+              <Tooltip title="Organise Projects into a new Section">
+                <Button data-testid="add-section-open" onClick={() => { setNewSectionName(''); setAddingSection(true); }}>
+                  + Add Section
+                </Button>
+              </Tooltip>
+            ) : null}
             <ViewPanel ariaLabel="View" tooltip="Change layout, sorting and visible information" testId="projects-view">
               <LayoutChoice value={tiles ? 'tiles' : 'details'} onChange={(viewMode) => onChangeView?.({ viewMode })} />
               <ShowChoice
@@ -1437,6 +1325,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                 options={[
                   { id: 'name', label: 'Name', testId: 'projects-sort-name' },
                   { id: 'created_at', label: 'Date created', testId: 'projects-sort-created' },
+                  { id: 'modified_at', label: 'Date modified', testId: 'projects-sort-modified' },
                   { id: 'storage', label: 'Storage', testId: 'projects-sort-storage' }
                 ]}
               />
@@ -1477,20 +1366,25 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
           </>
         ) : undefined}
       >
-        {isTrash ? (
-          shown.length > 0 ? (
-            <Tooltip title={allTrashSelected ? 'Deselect all trashed Projects' : 'Select all trashed Projects'}>
-              <Button
-                data-testid="trash-select-all"
-                onClick={() => setSelected(allTrashSelected ? [] : shown.map((p) => p.id))}
-              >
-                {allTrashSelected ? 'Deselect All' : 'Select All'}
-              </Button>
-            </Tooltip>
-          ) : null
-        ) : (
-          switcher
-        )}
+        {lifecycleFilter === 'active' ? (
+          /* Row 2 left: Projects | Others | All | Archive Icon */
+          <>
+            {switcher}
+            {onChangeLifecycleFilter ? (
+              <Tooltip title={counts.archived ? `Archived Projects (${counts.archived})` : 'Archived Projects'}>
+                <AntButton
+                  type="text"
+                  className="cw-toolbar-icon-btn"
+                  aria-label="Archived Projects"
+                  aria-pressed={false}
+                  data-testid="projects-filter-archived"
+                  icon={<ArchiveIcon size={16} />}
+                  onClick={() => onChangeLifecycleFilter('archived')}
+                />
+              </Tooltip>
+            ) : null}
+          </>
+        ) : null}
       </PageHead>
 
       {offerSections ? (
@@ -1561,7 +1455,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                 </div>
               ) : null}
             </>
-          ) : lifecycleFilter === 'active' && (openSection || (openSubsection && openSubsectionDepth === 2)) ? (
+          ) : lifecycleFilter === 'active' && openSection && !openSubsection ? (
             <>
               {rootProjects.length > 0 ? renderProjectCollection(rootProjects, 0, false) : null}
               {renderSubsectionsCollapse(openSectionSubs, 0)}
@@ -1680,155 +1574,99 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         />
       ) : null}
 
-      {/* Project Display Settings Dialog (Projects -> Settings -> Project Display Settings) */}
-      <Dialog open={displaySettingsOpen} title="Project Display Settings" description="Choose how Projects are arranged and displayed." onClose={() => setDisplaySettingsOpen(false)}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-          <LayoutChoice value={view.viewMode === 'tiles' ? 'tiles' : 'details'} onChange={(viewMode) => onChangeView?.({ viewMode })} />
-          <ShowChoice
-            heading="Visible fields"
-            options={[['description', 'Description'], ['storage', 'Storage']]}
-            shown={(id) => Boolean(id === 'description' ? view.showDescription : view.showStorage)}
-            onToggle={(id, on) => onChangeView?.(id === 'description' ? { showDescription: on } : { showStorage: on })}
-          />
-          <ViewChoice<ProjectsSortBy>
-            heading="Default sort"
-            value={sortBy}
-            onChange={(next) => onChangeView?.({ sortBy: next })}
-            options={[
-              { id: 'name', label: 'Name' },
-              { id: 'created_at', label: 'Date created' },
-              { id: 'storage', label: 'Storage' }
-            ]}
-          />
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Button variant="primary" onClick={() => setDisplaySettingsOpen(false)}>Done</Button>
-          </div>
-        </div>
-      </Dialog>
-
-      {/* Manage Sections Dialog (Projects -> Settings -> Manage Sections) (§06, §08, §09) */}
-      <Dialog open={sectionManagementOpen} title="Manage Sections" description="Organise, rename, reorder or remove Project Sections (up to 3 levels: Section, Subsection, Nested Subsection). Removing a Section always preserves its Projects and Subsections." onClose={() => setSectionManagementOpen(false)}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="cw-quiet">{sortedSections.length} {sortedSections.length === 1 ? 'Section' : 'Sections'}</span>
-            {onCreateSection ? (
-              <Button variant="primary" data-testid="manage-sections-add" onClick={() => { setSectionManagementOpen(false); setNewSectionName(''); setAddingSection(true); }}>
-                + Add Section
-              </Button>
-            ) : null}
-          </div>
-          {sortedSections.length === 0 ? (
-            <p className="cw-note" style={{ margin: 0 }}>No Sections yet. Add a Section to organise Projects.</p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 340, overflowY: 'auto' }}>
-              {sortedSections.map((sec, idx) => {
-                const level2Subs = sortedSubsections.filter((s) => s.sectionId === sec.id && !s.parentSubsectionId);
-                return (
-                  <React.Fragment key={sec.id}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '6px 10px', border: '1px solid var(--cw-border-subtle)', borderRadius: 'var(--cw-radius-md)' }}>
-                      <span style={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sec.name}</span>
-                      <div style={{ display: 'inline-flex', gap: 4, flexShrink: 0 }}>
-                        {onCreateSubsection ? (
-                          <Tooltip title="Create a Subsection inside this Section">
-                            <Button size="row" variant="ghost" aria-label={`Add Subsection to ${sec.name}`} onClick={() => { setSectionManagementOpen(false); setAddSubTarget({ sectionId: sec.id, parentSubsectionId: null, parentName: sec.name, isLevel3: false }); setAddSubName(''); }}>
-                              <AddSubsectionIcon size={13} />
-                            </Button>
-                          </Tooltip>
-                        ) : null}
-                        {onReorderHierarchy ? (
-                          <>
-                            <Tooltip title="Move Up">
-                              <Button size="row" variant="ghost" disabled={busy || idx === 0} aria-label={`Move ${sec.name} up`} onClick={() => void reorder(sortedSections, idx, -1)}>
-                                <ArrowUpIcon size={13} />
-                              </Button>
-                            </Tooltip>
-                            <Tooltip title="Move Down">
-                              <Button size="row" variant="ghost" disabled={busy || idx === sortedSections.length - 1} aria-label={`Move ${sec.name} down`} onClick={() => void reorder(sortedSections, idx, 1)}>
-                                <ArrowDownIcon size={13} />
-                              </Button>
-                            </Tooltip>
-                          </>
-                        ) : null}
-                        {onRenameSection ? (
-                          <Tooltip title="Rename Section">
-                            <Button size="row" variant="ghost" aria-label={`Rename ${sec.name}`} onClick={() => { setSectionManagementOpen(false); setRenameSectionTarget(sec); setRenameSectionValue(sec.name); }}>
-                              <EditIcon size={13} />
-                            </Button>
-                          </Tooltip>
-                        ) : null}
-                        {onDeleteSection ? (
-                          <Tooltip title="Remove this Section while preserving its contents">
-                            <Button size="row" variant="ghost" danger aria-label={`Remove ${sec.name}`} onClick={() => { setSectionManagementOpen(false); setDeleteSectionTarget(sec); }}>
-                              <DeleteIcon size={13} />
-                            </Button>
-                          </Tooltip>
-                        ) : null}
-                      </div>
-                    </div>
-                    {level2Subs.map((sub2) => {
-                      const level3Subs = sortedSubsections.filter((s) => s.sectionId === sec.id && s.parentSubsectionId === sub2.id);
-                      return (
-                        <React.Fragment key={sub2.id}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '5px 10px', marginInlineStart: 18, border: '1px solid var(--cw-border-subtle)', borderRadius: 'var(--cw-radius-md)' }}>
-                            <span style={{ fontWeight: 500, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sub2.name}</span>
-                            <div style={{ display: 'inline-flex', gap: 4, flexShrink: 0 }}>
-                              {onCreateSubsection ? (
-                                <Tooltip title="Create a Nested Subsection inside this Subsection">
-                                  <Button size="row" variant="ghost" aria-label={`Add Subsection to ${sub2.name}`} onClick={() => { setSectionManagementOpen(false); setAddSubTarget({ sectionId: sec.id, parentSubsectionId: sub2.id, parentName: sub2.name, isLevel3: true }); setAddSubName(''); }}>
-                                    <AddSubsectionIcon size={13} />
-                                  </Button>
-                                </Tooltip>
-                              ) : null}
-                              {onRenameSubsection ? (
-                                <Tooltip title="Rename Subsection">
-                                  <Button size="row" variant="ghost" aria-label={`Rename ${sub2.name}`} onClick={() => { setSectionManagementOpen(false); setRenameSubTarget(sub2); setRenameSubValue(sub2.name); }}>
-                                    <EditIcon size={13} />
-                                  </Button>
-                                </Tooltip>
-                              ) : null}
-                              {onDeleteSubsection ? (
-                                <Tooltip title="Remove this Subsection while preserving its contents">
-                                  <Button size="row" variant="ghost" danger aria-label={`Remove ${sub2.name}`} onClick={() => { setSectionManagementOpen(false); setDeleteSubTarget(sub2); }}>
-                                    <DeleteIcon size={13} />
-                                  </Button>
-                                </Tooltip>
-                              ) : null}
-                            </div>
-                          </div>
-                          {level3Subs.map((sub3) => (
-                            <div key={sub3.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '5px 10px', marginInlineStart: 36, border: '1px solid var(--cw-border-subtle)', borderRadius: 'var(--cw-radius-md)' }}>
-                              <span style={{ fontWeight: 400, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sub3.name}</span>
-                              <div style={{ display: 'inline-flex', gap: 4, flexShrink: 0 }}>
-                                {onRenameSubsection ? (
-                                  <Tooltip title="Rename Nested Subsection">
-                                    <Button size="row" variant="ghost" aria-label={`Rename ${sub3.name}`} onClick={() => { setSectionManagementOpen(false); setRenameSubTarget(sub3); setRenameSubValue(sub3.name); }}>
-                                      <EditIcon size={13} />
-                                    </Button>
-                                  </Tooltip>
-                                ) : null}
-                                {onDeleteSubsection ? (
-                                  <Tooltip title="Remove this Nested Subsection while preserving its contents">
-                                    <Button size="row" variant="ghost" danger aria-label={`Remove ${sub3.name}`} onClick={() => { setSectionManagementOpen(false); setDeleteSubTarget(sub3); }}>
-                                      <DeleteIcon size={13} />
-                                    </Button>
-                                  </Tooltip>
-                                ) : null}
-                              </div>
-                            </div>
-                          ))}
-                        </React.Fragment>
-                      );
-                    })}
-                  </React.Fragment>
-                );
-              })}
-            </div>
-          )}
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Button variant="secondary" onClick={() => setSectionManagementOpen(false)}>Close</Button>
-          </div>
-        </div>
-      </Dialog>
+      {/* Shared Manage Sections Dialog (Projects -> Settings -> Manage Sections) */}
+      <ManageSectionsDialog
+        open={sectionManagementOpen}
+        onClose={() => setSectionManagementOpen(false)}
+        sections={[
+          ...sortedSections.map((sec) => ({
+            id: sec.id,
+            name: sec.name,
+            parentId: null,
+            sortOrder: sec.sortOrder,
+            itemCount: projects.filter((p) => p.sectionId === sec.id && !p.subsectionId).length
+          })),
+          ...subsections.map((sub) => ({
+            id: sub.id,
+            name: sub.name,
+            parentId: sub.sectionId,
+            sortOrder: sub.sortOrder,
+            itemCount: projects.filter((p) => p.subsectionId === sub.id).length
+          }))
+        ]}
+        maxDepth={2}
+        itemNoun="Projects"
+        busy={busy}
+        onCreateSection={
+          onCreateSection || onCreateSubsection
+            ? async (name, parentId) => {
+                if (parentId === null) {
+                  if (onCreateSection) await onCreateSection(name);
+                } else if (onCreateSubsection) {
+                  await onCreateSubsection(parentId, name);
+                }
+              }
+            : undefined
+        }
+        onRenameSection={
+          onRenameSection || onRenameSubsection
+            ? async (id, nextName) => {
+                const sec = sortedSections.find((s) => s.id === id);
+                if (sec && onRenameSection) {
+                  await onRenameSection(sec.id, nextName, sec.rowRevision);
+                  return;
+                }
+                const sub = subsections.find((s) => s.id === id);
+                if (sub && onRenameSubsection) {
+                  await onRenameSubsection(sub.id, nextName, sub.rowRevision);
+                }
+              }
+            : undefined
+        }
+        onReorderSection={
+          onReorderHierarchy
+            ? async (id, delta) => {
+                const secIdx = sortedSections.findIndex((s) => s.id === id);
+                if (secIdx >= 0) {
+                  await reorder(sortedSections, secIdx, delta);
+                  return;
+                }
+                const sub = subsections.find((s) => s.id === id);
+                if (sub) {
+                  const sibs = subsections
+                    .filter((s) => s.sectionId === sub.sectionId)
+                    .sort((a, b) => a.sortOrder - b.sortOrder);
+                  const subIdx = sibs.findIndex((s) => s.id === id);
+                  if (subIdx >= 0) {
+                    const nextIdx = subIdx + delta;
+                    if (nextIdx >= 0 && nextIdx < sibs.length) {
+                      const moved = moveItem(sibs, subIdx, nextIdx);
+                      await onReorderHierarchy({
+                        sectionId: sub.sectionId,
+                        subsectionIds: moved.map((s) => s.id)
+                      });
+                    }
+                  }
+                }
+              }
+            : undefined
+        }
+        onRemoveSection={
+          onDeleteSection || onDeleteSubsection
+            ? async (id) => {
+                const sec = sortedSections.find((s) => s.id === id);
+                if (sec && onDeleteSection) {
+                  await onDeleteSection(sec.id);
+                  return;
+                }
+                const sub = subsections.find((s) => s.id === id);
+                if (sub && onDeleteSubsection) {
+                  await onDeleteSubsection(sub.id);
+                }
+              }
+            : undefined
+        }
+      />
 
       <Dialog
         open={moveTargets.length > 0}
@@ -1862,14 +1700,9 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                 style={{ minWidth: 120 }}
               >
                 <Select.Option value="">Direct in Section</Select.Option>
-                {modalSubsections.map((sub) => {
-                  const parentSub = sub.parentSubsectionId ? modalSubsections.find((p) => p.id === sub.parentSubsectionId) : null;
-                  return (
-                    <Select.Option key={sub.id} value={sub.id}>
-                      {parentSub ? `${parentSub.name} / ${sub.name}` : sub.name}
-                    </Select.Option>
-                  );
-                })}
+                {modalSubsections.map((sub) => (
+                  <Select.Option key={sub.id} value={sub.id}>{sub.name}</Select.Option>
+                ))}
               </Select>
             </div>
           ) : null}
@@ -1902,31 +1735,27 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         </form>
       </Dialog>
 
-      <Dialog open={Boolean(addSubTarget)} title={addSubTarget ? `Add Subsection in ${addSubTarget.parentName}` : 'Add Subsection'} onClose={() => setAddSubTarget(null)}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!addSubTarget || !onCreateSubsection || !addSubName.trim() || busy) return;
-            setBusy(true);
-            Promise.resolve(onCreateSubsection(addSubTarget.sectionId, addSubName.trim(), addSubTarget.parentSubsectionId))
-              .then(() => setAddSubTarget(null))
-              .finally(() => setBusy(false));
-          }}
-          style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
-        >
-          <TextField label={addSubTarget?.isLevel3 ? 'Nested Subsection name' : 'Subsection name'} value={addSubName} onChange={(e) => setAddSubName(e.target.value)} required />
+      <Dialog open={Boolean(addSubTarget)} title={addSubTarget ? `Add Subsection in ${addSubTarget.name}` : 'Add Subsection'} onClose={() => setAddSubTarget(null)}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+          <TextField label="Subsection name" value={addSubName} onChange={(e) => setAddSubName(e.target.value)} required />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setAddSubTarget(null)}>Cancel</Button>
             <Button
-              type="submit"
               variant="primary"
               data-testid="add-subsection-btn"
               disabled={busy || !addSubName.trim()}
+              onClick={() => {
+                if (!addSubTarget || !onCreateSubsection || !addSubName.trim()) return;
+                setBusy(true);
+                Promise.resolve(onCreateSubsection(addSubTarget.id, addSubName.trim()))
+                  .then(() => setAddSubTarget(null))
+                  .finally(() => setBusy(false));
+              }}
             >
               Create Subsection
             </Button>
           </div>
-        </form>
+        </div>
       </Dialog>
 
       <Dialog open={Boolean(renameSectionTarget)} title="Rename Section" onClose={() => setRenameSectionTarget(null)}>

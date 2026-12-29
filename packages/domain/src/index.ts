@@ -22,6 +22,7 @@ export * from './meetings/meetings';
 export * from './reminders/reminders';
 export * from './boards-pins/boards-pins';
 export * from './boards-pins/visual-boards';
+export * from './boards-pins/board-engine';
 export * from './dashboard/project-dashboard';
 export * from './notifications/notifications';
 export * from './recovery/lifecycle-recovery';

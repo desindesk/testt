@@ -6,7 +6,7 @@ import {
   type ChatAttachment, type ChatCapabilities, type ChatConversation, type ChatMessage
 } from '@cwos/domain';
 import { Button } from '../components/Button';
-import { ArrowLeft, PinnedIcon, PlusIcon, ReplyIcon } from '../components/Icons';
+import { ArchiveIcon, ArrowLeft, ChatIcon, GroupIcon, LinkIcon, PinnedIcon, PlusIcon, ProjectTileIcon, ReplyIcon } from '../components/Icons';
 import { ListStatus, LoadingRows } from '../components/Loading';
 import { ConfirmDialog, ContextMenu, contextMenuKeyboardAnchor, PopoverMenu, type MenuItem } from '../components/Overlays';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -23,7 +23,7 @@ import {
   AttachmentChip, ChatMark, MessageText, QUICK_REACTIONS, canEditMessage, dayLabel, fileSize, isImageAttachment, listTime, referenceLabel, timeLabel
 } from './ChatParts';
 import { useChatTimeline } from './useChatTimeline';
-import { Checkbox, Input, Button as AntButton } from 'antd';
+import { Checkbox, Input, Tooltip, Button as AntButton } from 'antd';
 
 export interface ChatWorkspaceProps {
   api: ChatApi;
@@ -100,7 +100,8 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
   const [archived, setArchived] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ conversations: ChatConversation[]; messages: ChatSearchResult[] } | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [creatingKind, setCreatingKind] = useState<'direct' | 'group' | 'project' | 'team' | null>(null);
+  const [quickBusy, setQuickBusy] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ item: ChatConversation; x: number; y: number } | null>(null);
   const [capabilities, setCapabilities] = useState<ChatCapabilities | null>(null);
   const [open, setOpen] = useState<ChatConversation | null>(null);
@@ -169,7 +170,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
   ];
   const trigger = useContextTrigger<ChatConversation>((item, x, y) => setMenu({ item, x, y }));
 
-  useWorkspaceShortcut('newConversation', !readOnly && !isOffline && !creating, () => setCreating(true));
+  useWorkspaceShortcut('newConversation', !readOnly && !isOffline && !creatingKind, () => setCreatingKind('direct'));
   useWorkspaceShortcut('searchChat', true, () => { if (narrow) onSelect(null); requestAnimationFrame(() => searchInput.current?.focus()); });
 
   const inFilter = (c: ChatConversation) => archived || filter === 'all' || c.kind === filter;
@@ -196,11 +197,90 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
   useEffect(() => { if (lastTalk) onSelect({ conversationId: lastTalk, messageId: null }, 'replace'); }, [lastTalk]);
   const showArchived = (next: boolean) => { setConversations([]); setCursor(null); setArchived(next); };
   const canStart = !readOnly && !isOffline;
+  const otherPeople = useMemo(() => props.people.filter((p) => p.accountId !== props.currentAccountId), [props.people, props.currentAccountId]);
+  const startDirectQuick = async (input: Parameters<ChatApi['create']>[0], key: string) => {
+    if (quickBusy || !canStart) return;
+    setQuickBusy(key);
+    setError('');
+    try {
+      const created = await api.create(input);
+      setConversations((current) => sortConversations([...current.filter((c) => c.id !== created.id), created]));
+      onSelect({ conversationId: created.id, messageId: null });
+    } catch {
+      setError('The conversation could not be started.');
+    } finally {
+      setQuickBusy(null);
+    }
+  };
   const start = none ? (
-    <>
-      <p>No chats yet. Write to someone in your studio.</p>
-      {canStart ? <Button variant="primary" onClick={() => setCreating(true)}>Message a person</Button> : null}
-    </>
+    <div className="cw-chat-welcome" data-testid="chat-welcome">
+      <div className="cw-chat-welcome-icon" aria-hidden="true">
+        <ChatIcon size={24} />
+      </div>
+      <h2>Studio Chat</h2>
+      <p className="cw-chat-welcome-lead">No chats yet. Write to someone in your studio.</p>
+      {canStart ? (
+        <div className="cw-chat-welcome-actions">
+          <Button variant="primary" onClick={() => setCreatingKind('direct')}>Message a person</Button>
+          <Button variant="secondary" onClick={() => setCreatingKind('group')}>New group</Button>
+          <Button variant="secondary" onClick={() => setCreatingKind('project')}>Project chat</Button>
+        </div>
+      ) : null}
+      <ul className="cw-chat-welcome-guide" aria-label="What you can do in Chat">
+        <li>
+          <span className="cw-chat-welcome-guide-icon" aria-hidden="true"><GroupIcon size={16} /></span>
+          <div>
+            <strong>Direct &amp; group messages</strong>
+            <span>Private conversations visible only to the people you invite.</span>
+          </div>
+        </li>
+        <li>
+          <span className="cw-chat-welcome-guide-icon" aria-hidden="true"><ProjectTileIcon size={16} /></span>
+          <div>
+            <strong>Project &amp; Team threads</strong>
+            <span>Discuss active work with everyone who already has Project or Team access.</span>
+          </div>
+        </li>
+        <li>
+          <span className="cw-chat-welcome-guide-icon" aria-hidden="true"><LinkIcon size={15} /></span>
+          <div>
+            <strong>Share workspace records</strong>
+            <span>Reference Projects, Files, Tasks, Notes, or Meetings right inside a message.</span>
+          </div>
+        </li>
+      </ul>
+      {canStart && (otherPeople.length > 0 || props.projects.length > 0) ? (
+        <div className="cw-chat-welcome-quick">
+          <span className="cw-chat-welcome-quick-label">Quick start</span>
+          <div className="cw-chat-welcome-quick-list">
+            {otherPeople.slice(0, 3).map((person) => (
+              <AntButton
+                key={person.accountId}
+                size="small"
+                loading={quickBusy === `p:${person.accountId}`}
+                disabled={Boolean(quickBusy)}
+                onClick={() => void startDirectQuick({ kind: 'direct', accountId: person.accountId }, `p:${person.accountId}`)}
+              >
+                {person.displayName}
+              </AntButton>
+            ))}
+            {props.projects.slice(0, Math.max(0, 3 - Math.min(otherPeople.length, 3))).map((project) => (
+              <AntButton
+                key={project.id}
+                size="small"
+                loading={quickBusy === `proj:${project.id}`}
+                disabled={Boolean(quickBusy)}
+                onClick={() => void startDirectQuick({ kind: 'project', projectId: project.id }, `proj:${project.id}`)}
+              >
+                {project.name}
+              </AntButton>
+            ))}
+          </div>
+        </div>
+      ) : canStart && props.peopleState === 'ready' && otherPeople.length === 0 ? (
+        <p className="cw-chat-welcome-hint">Tip: Invite teammates from the People page to start direct or group chats.</p>
+      ) : null}
+    </div>
   ) : null;
 
   const row = (item: ChatConversation) => (
@@ -225,14 +305,18 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
     <div className="cw-chat" data-testid="chat-workspace" data-view={narrow ? (open ? 'conversation' : 'list') : 'split'}>
       <aside className="cw-chat-list" aria-label="Conversations">
         <header>
-          <AntButton type="text" className="cw-icon-button" data-testid="page-back" aria-label={archived ? 'Back to all chats' : 'Back'} title={archived ? 'Back to all chats' : 'Back'} onClick={() => (archived ? showArchived(false) : props.onBack())}><ArrowLeft size={16} /></AntButton>
+          {archived ? (
+            <AntButton type="text" className="cw-icon-button" aria-label="Back to all chats" title="Back to all chats" onClick={() => showArchived(false)}><ArrowLeft size={16} /></AntButton>
+          ) : null}
           <h1>{archived ? 'Archived chats' : 'Chat'}</h1>
           {!archived ? (
             <>
-              <Button variant="primary" disabled={!canStart} title={`New conversation (${workspaceShortcutLabel('newConversation')})`} onClick={() => setCreating(true)}>
+              <Button variant="primary" disabled={!canStart} title={`New conversation (${workspaceShortcutLabel('newConversation')})`} onClick={() => setCreatingKind('direct')}>
                 <PlusIcon size={13} /> New
               </Button>
-              <PopoverMenu triggerLabel="⋯" ariaLabel="Chat options" items={[{ id: 'archived', label: 'Archived chats', onSelect: () => showArchived(true) }]} />
+              <Tooltip title="Archived chats">
+                <AntButton type="text" className="cw-icon-button" data-testid="chat-archived-button" aria-label="Archived chats" icon={<ArchiveIcon size={16} />} onClick={() => showArchived(true)} />
+              </Tooltip>
             </>
           ) : null}
         </header>
@@ -270,7 +354,13 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
               {pinned.length ? <section aria-label="Pinned chats"><h2>Pinned</h2>{pinned.map(row)}</section> : null}
               {pinned.length && recent.length ? <h2>Recent</h2> : null}
               {recent.map(row)}
-              {none ? narrow ? <div className="cw-chat-empty">{start}</div> : <p className="cw-menu-note">No chats yet.</p>
+              {none ? narrow ? <div className="cw-chat-empty">{start}</div> : (
+                <div className="cw-chat-list-empty">
+                  <ChatIcon size={20} />
+                  <strong>No conversations yet</strong>
+                  <span>Click + New above to message a teammate, create a group, or open a Project chat.</span>
+                </div>
+              )
                 : recent.length === 0 && !cursor && (archived || filter !== 'all') ? <p className="cw-menu-note">{archived ? 'No archived chats.' : `No ${pinned.length ? 'other ' : ''}chats here yet. Choose New to start one.`}</p> : null}
               {cursor ? <Button variant="ghost" onClick={() => void loadMore().catch(() => setError('More conversations could not be loaded.'))}>Show more</Button> : null}
             </>
@@ -279,13 +369,24 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
       </aside>
       {open && open.id === selectedId ? (
         <ConversationPane key={open.id} {...props} conversation={open} messageId={selected?.messageId ?? null} capabilities={capabilities} listMenu={menuItems(open)} />
-      ) : !narrow ? <section className="cw-chat-empty">{start ?? (loadState === 'ready' ? <p>Choose a chat, or start a new one.</p> : null)}</section> : null}
+      ) : !narrow ? (
+        <section className="cw-chat-empty">
+          {start ?? (loadState === 'ready' ? (
+            <div className="cw-chat-welcome cw-chat-welcome--compact">
+              <div className="cw-chat-welcome-icon" aria-hidden="true"><ChatIcon size={22} /></div>
+              <h2>Select a conversation</h2>
+              <p className="cw-chat-welcome-lead">Choose a chat from the list, or start a new one.</p>
+              {canStart ? <Button variant="primary" onClick={() => setCreatingKind('direct')}>New conversation</Button> : null}
+            </div>
+          ) : null)}
+        </section>
+      ) : null}
       {menu ? <ContextMenu open x={menu.x} y={menu.y} ariaLabel={`Actions for ${menu.item.title}`} items={menuItems(menu.item)} onClose={() => setMenu(null)} /> : null}
-      {creating ? (
-        <NewConversationDialog peopleState={props.peopleState} onRetryPeople={props.onRetryPeople} people={props.people.filter((p) => p.accountId !== props.currentAccountId)} projects={props.projects} teams={props.teams} onClose={() => setCreating(false)}
+      {creatingKind ? (
+        <NewConversationDialog initialKind={creatingKind} peopleState={props.peopleState} onRetryPeople={props.onRetryPeople} people={otherPeople} projects={props.projects} teams={props.teams} onClose={() => setCreatingKind(null)}
           onCreate={async (input) => {
             const created = await api.create(input);
-            setCreating(false);
+            setCreatingKind(null);
             setConversations((current) => sortConversations([...current.filter((c) => c.id !== created.id), created]));
             onSelect({ conversationId: created.id, messageId: null });
           }} />

@@ -169,7 +169,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'storage_libraries',
     category: 'Projects and files',
     title: 'Where your Project files are kept',
-    summary: 'Local Disk is built into the desktop app. A network drive, Google Drive, OneDrive or Dropbox is optional. Use the folder that Google Drive, OneDrive or Dropbox keeps on your computer or, where it is offered, sign in and choose one folder. Files from a sign-in open on the page of that service. Owners and Admins connect them in Organisation Settings, Storage, which is the only storage page. Your files stay where they are, and Creative Work OS reads only the folders you choose. A folder on one computer is not available on another until someone chooses it there.',
+    summary: 'Local Disk is built into the desktop app. A network drive, Google Drive, OneDrive or Dropbox is optional. Use the folder that Google Drive, OneDrive or Dropbox keeps on your computer or, where it is offered, sign in and choose one folder. Files from a sign-in open on the page of that service. Owners and Admins connect them in Organisation Settings, Connections, which is the only storage page. Your files stay where they are, and Creative Work OS reads only the folders you choose. A folder on one computer is not available on another until someone chooses it there.',
     pages: ['org_settings']
   },
   {

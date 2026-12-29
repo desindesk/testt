@@ -53,6 +53,12 @@ test('Every page has one layout: name at the left, tools at the right, and one s
       if (firstIconOnly >= 0) {
         expect(names.slice(firstIconOnly).every((one) => one.text === '⋯' || !one.text), `${path}: ${JSON.stringify(names)}`).toBe(true);
       }
+      const secondary = head.locator('.cw-page-secondary-tools');
+      if (await secondary.count()) {
+        const secBox = (await secondary.boundingBox())!;
+        expect(secBox.y, `${path}: secondary toolbar sits below Row 1`).toBeGreaterThanOrEqual(box.y + box.height - 2);
+        expect(Math.abs(secBox.x + secBox.width - (frame.x + frame.width)), `${path}: secondary toolbar aligned flush-right`).toBeLessThan(2);
+      }
       at[path] = { left: Math.round(title.x), right: Math.round(frame.x + frame.width) };
     }
     if (process.env.WALK) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.WALK}/U${String(places.findIndex((one) => one[0] === path)).padStart(2, '0')}.png` }); }

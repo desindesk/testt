@@ -1,6 +1,6 @@
 import React from 'react';
 import { Badge, Button, Input, Layout, theme, Tooltip } from 'antd';
-import { ArrowLeft, ArrowRight, BellIcon, HelpIcon, MenuFoldIcon, MenuUnfoldIcon, SearchIcon } from '../components/Icons';
+import { ArrowLeft, ArrowRight, BellIcon, HelpIcon, MenuFoldIcon, MenuUnfoldIcon, RefreshIcon, SearchIcon } from '../components/Icons';
 import { StatusPill } from '../components/InputsAndPills';
 import { useShortcutHints, withShortcutHint } from '../components/workspaceShortcuts';
 import { useHeaderSearch } from './headerSearch';
@@ -14,6 +14,8 @@ export interface GlobalHeaderProps {
   backTitle?: string;
   /** Missing when there is nothing to go forward to. */
   onForward?: () => void;
+  /** Refreshes the current view. */
+  onRefresh?: () => void;
   /** Searches everything. Used where the open page has no search of its own. */
   onSearch: (query: string) => void;
   isOffline: boolean;
@@ -46,7 +48,7 @@ const HeaderSearchField: React.FC<{ onSearch: (query: string) => void }> = ({ on
 
 /** The row above every page: the sidebar, Back and Forward, search, Help and notifications. Names and places are in the sidebar. */
 export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
-  sidebarOpen, onToggleSidebar, onBack, backTitle, onForward, onSearch, isOffline, unreadNotificationsCount, notificationsOpen = false, onOpenNotifications, onOpenPageHelp
+  sidebarOpen, onToggleSidebar, onBack, backTitle, onForward, onRefresh, onSearch, isOffline, unreadNotificationsCount, notificationsOpen = false, onOpenNotifications, onOpenPageHelp
 }) => {
   useShortcutHints();
   const { token } = theme.useToken();
@@ -60,6 +62,9 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
       <div className="cw-header-steps">
         <Button type="text" data-testid="page-back" aria-label="Back" title={backTitle ?? `Back (${MAC ? 'Cmd+[' : 'Alt+Left'})`} disabled={!onBack} icon={<ArrowLeft size={16} />} onClick={onBack} />
         <Button type="text" data-testid="page-forward" aria-label="Forward" title={`Forward (${MAC ? 'Cmd+]' : 'Alt+Right'})`} disabled={!onForward} icon={<ArrowRight size={16} />} onClick={onForward} />
+        <Tooltip title="Refresh">
+          <Button type="text" data-testid="page-refresh" aria-label="Refresh" disabled={isOffline} icon={<RefreshIcon size={15} />} onClick={() => (onRefresh ? onRefresh() : window.location.reload())} />
+        </Tooltip>
       </div>
       <HeaderSearchField onSearch={onSearch} />
       <div className="cw-header-right">

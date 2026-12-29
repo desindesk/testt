@@ -351,6 +351,7 @@ const STUDIO_EXTENSION_APPS: ReadonlyArray<{
   { extensions: ['.rvt', '.rfa', '.rte'], app: 'Autodesk Revit', textSupported: false },
   { extensions: ['.skp', '.skb'], app: 'SketchUp', textSupported: false },
   { extensions: ['.3dm'], app: 'Rhino 3D', textSupported: false },
+  { extensions: ['.blend'], app: 'Blender', textSupported: false },
   { extensions: ['.ifc'], app: 'BIM IFC', textSupported: false },
   { extensions: ['.psd', '.psb'], app: 'Adobe Photoshop', textSupported: false },
   { extensions: ['.ai', '.eps'], app: 'Adobe Illustrator', textSupported: false },

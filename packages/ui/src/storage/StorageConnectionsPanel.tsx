@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Alert } from 'antd';
 import { Button } from '../components/Button';
-import { ComputerIcon, DropboxIcon, GoogleIcon, More, NetworkIcon, OneDriveIcon } from '../components/Icons';
+import { ComputerIcon, DropboxIcon, ExternalSquare, GoogleIcon, More, NetworkIcon, OneDriveIcon } from '../components/Icons';
 import { StatusPill } from '../components/InputsAndPills';
 import { LearnMore } from '../components/LearnMore';
 import { LoadingRows } from '../components/Loading';
@@ -40,6 +40,9 @@ export interface StorageConnectionsPanelProps {
   organisationConnections: OrgManagedConnectionItem[];
   readOnly: boolean;
   isOffline: boolean;
+  /** Optional desktop deep-link shown on web as "Open Desktop App". */
+  desktopAppLink?: string | null;
+  onOpenSourceLocation?: (locationId: string) => Promise<void>;
   onConnect: (provider: ExternalStorageProviderId) => Promise<void>;
   onSignIn?: (provider: CloudProviderId) => Promise<void>;
   onReconnect: (locationId: string) => Promise<void>;
@@ -48,52 +51,24 @@ export interface StorageConnectionsPanelProps {
   onDisconnectOrganisation: (connectionId: string) => Promise<void>;
 }
 
-interface ProviderDefinition {
+type StorageCategoryKey = 'local' | 'network' | 'cloud';
+
+const PROVIDERS: Array<{
   id: ExternalStorageProviderId;
-  group: 'nas' | 'cloud';
+  category: Exclude<StorageCategoryKey, 'local'>;
   serverKind: OrgManagedConnectionItem['providerKind'];
   label: string;
   text: string;
   icon: React.ReactNode;
-}
-
-const NAS_PROVIDERS: ProviderDefinition[] = [
-  {
-    id: 'nas',
-    group: 'nas',
-    serverKind: 'nas_smb',
-    label: 'Network Storage',
-    text: 'SMB or shared network storage on your studio network.',
-    icon: <NetworkIcon size={18} />
-  }
+}> = [
+  { id: 'nas', category: 'network', serverKind: 'nas_smb', label: 'NAS / Network Storage', text: 'Shared studio drives and authorised network folders.', icon: <NetworkIcon size={20} /> },
+  { id: 'google_drive', category: 'cloud', serverKind: 'google_drive', label: 'Google Drive', text: 'Authorised Google Drive accounts and synced folders.', icon: <GoogleIcon size={20} /> },
+  { id: 'onedrive', category: 'cloud', serverKind: 'onedrive', label: 'Microsoft OneDrive', text: 'Authorised Microsoft OneDrive accounts and synced folders.', icon: <OneDriveIcon size={20} /> },
+  { id: 'dropbox', category: 'cloud', serverKind: 'dropbox', label: 'Dropbox', text: 'Authorised Dropbox accounts and synced folders.', icon: <DropboxIcon size={20} /> }
 ];
 
-const CLOUD_PROVIDERS: ProviderDefinition[] = [
-  {
-    id: 'google_drive',
-    group: 'cloud',
-    serverKind: 'google_drive',
-    label: 'Google Drive',
-    text: 'Connect Google Drive or its local folder on this computer.',
-    icon: <GoogleIcon size={18} />
-  },
-  {
-    id: 'onedrive',
-    group: 'cloud',
-    serverKind: 'onedrive',
-    label: 'Microsoft OneDrive',
-    text: 'Connect Microsoft OneDrive or its local folder on this computer.',
-    icon: <OneDriveIcon size={18} />
-  },
-  {
-    id: 'dropbox',
-    group: 'cloud',
-    serverKind: 'dropbox',
-    label: 'Dropbox',
-    text: 'Connect Dropbox or its local folder on this computer.',
-    icon: <DropboxIcon size={18} />
-  }
-];
+const NETWORK_PROVIDERS = PROVIDERS.filter((p) => p.category === 'network');
+const CLOUD_PROVIDERS = PROVIDERS.filter((p) => p.category === 'cloud');
 
 const LOCATION_STATE = {
   connected: { tone: 'success', label: 'Connected' },
@@ -101,7 +76,7 @@ const LOCATION_STATE = {
   unavailable: { tone: 'warning', label: 'Not reachable' }
 } as const;
 
-/** Project folders on a computer are managed in their Project. They are not studio-wide storage registrations. */
+/** Project folders on a computer are managed in their Project. They are not storage connections. */
 const isStorageConnection = (item: OrgManagedConnectionItem) =>
   item.providerKind !== 'local_fs' && item.providerAccountRef !== 'project-folder';
 
@@ -111,11 +86,11 @@ const Row: React.FC<{ icon?: React.ReactNode; title: string; text: string; child
   <div
     data-testid={testId}
     style={{
-      display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-3)', minHeight: 54, padding: '8px 14px',
-      ...(child ? { paddingInlineStart: 46, borderBlockStart: '1px solid var(--cw-border-subtle)' } : {})
+      display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-3)', minHeight: 56, padding: '8px 14px',
+      ...(child ? { paddingInlineStart: 48, borderBlockStart: '1px solid var(--cw-border-subtle)' } : {})
     }}
   >
-    {icon ? <span aria-hidden="true" style={{ display: 'flex', color: 'var(--cw-text-secondary)', flexShrink: 0 }}>{icon}</span> : null}
+    {icon ? <span aria-hidden="true" style={{ display: 'flex', color: 'var(--cw-text-secondary)' }}>{icon}</span> : null}
     <div style={{ flex: '1 1 200px', minWidth: 0 }}>
       <div style={{ fontSize: 14, fontWeight: child ? 400 : 600, overflowWrap: 'anywhere' }}>{title}</div>
       <div style={{ fontSize: 12, color: 'var(--cw-text-secondary)', overflowWrap: 'anywhere' }}>{text}</div>
@@ -127,24 +102,23 @@ const Row: React.FC<{ icon?: React.ReactNode; title: string; text: string; child
 const cardStyle: React.CSSProperties = {
   border: '1px solid var(--cw-border-subtle)',
   borderRadius: 'var(--cw-radius-md)',
-  background: 'var(--cw-bg-surface)',
-  overflow: 'hidden'
+  background: 'var(--cw-bg-surface)'
 };
-
-const groupHeadingStyle: React.CSSProperties = {
+const headingStyle: React.CSSProperties = {
   margin: 0,
-  fontSize: 13,
+  fontSize: 11.5,
   fontWeight: 600,
-  color: 'var(--cw-text-secondary)',
-  letterSpacing: '0.02em'
+  letterSpacing: '0.06em',
+  textTransform: 'uppercase',
+  color: 'var(--cw-text-tertiary)'
 };
 
 /**
- * Organisation Settings → Storage: the canonical Storage management surface (§12, §13).
- * Classifies genuine supported providers into three clear groups: Local, NAS, and Cloud.
+ * Organisation Settings → Storage: the canonical place to manage Local, Network, and Cloud storage.
+ * Local Disk is built in on desktop. Network and Cloud storage are optional and never required for a Project.
  */
 export const StorageConnectionsPanel: React.FC<StorageConnectionsPanelProps> = ({
-  overview, isDesktop, loading, organisationConnections, readOnly, isOffline,
+  overview, isDesktop, loading, organisationConnections, readOnly, isOffline, desktopAppLink, onOpenSourceLocation,
   onConnect, onSignIn, onReconnect, onDisconnect, onReconnectOrganisation, onDisconnectOrganisation
 }) => {
   const [busy, setBusy] = useState<string | null>(null);
@@ -167,31 +141,17 @@ export const StorageConnectionsPanel: React.FC<StorageConnectionsPanelProps> = (
     <PopoverMenu triggerLabel={<More size={16} />} triggerVariant="ghost" align="end" ariaLabel={`Actions for ${name}`} items={items} />
   );
 
-  const localAuthorisedFolders = overview?.recentFolders.filter((item) => item.provider === 'local_disk') ?? [];
-
-  const renderProviderCard = (provider: ProviderDefinition) => {
+  const renderProviderCard = (provider: (typeof PROVIDERS)[number]) => {
     const local = overview?.connections.filter((item) => item.provider === provider.id) ?? [];
     const organisation = organisationConnections.filter((item) => item.providerKind === provider.serverKind && isStorageConnection(item));
-    const hasConnected = local.some((item) => item.state === 'connected') || organisation.some((item) => item.state === 'connected');
-
     return (
       <div key={provider.id} style={cardStyle}>
         <Row testId={`storage-provider-${provider.id}`} icon={provider.icon} title={provider.label} text={provider.text}>
-          {hasConnected ? <StatusPill tone="success">Connected</StatusPill> : null}
           {isDesktop && onSignIn && provider.id !== 'nas' && overview?.signInTo?.includes(provider.id) ? (
-            <PopoverMenu
-              triggerLabel={busy === provider.id ? 'Waiting for your browser…' : 'Connect'}
-              triggerVariant="secondary"
-              align="end"
-              ariaLabel={`Connect ${provider.label}`}
-              triggerTestId={`connect-${provider.id}`}
-              disabled={readOnly || isOffline || busy !== null}
-              menuWidth={280}
-              items={[
-                { id: 'sign-in', label: `Sign in to ${provider.label}`, onSelect: () => void run(provider.id, provider.id, () => onSignIn(provider.id as CloudProviderId)) },
-                { id: 'folder', label: 'Use its folder on this computer', onSelect: () => void run(provider.id, provider.id, () => onConnect(provider.id)) }
-              ]}
-            />
+            <PopoverMenu triggerLabel={busy === provider.id ? 'Waiting for your browser…' : 'Connect'} triggerVariant="secondary" align="end" ariaLabel={`Connect ${provider.label}`} triggerTestId={`connect-${provider.id}`} disabled={readOnly || isOffline || busy !== null} menuWidth={280} items={[
+              { id: 'sign-in', label: `Sign in to ${provider.label}`, onSelect: () => void run(provider.id, provider.id, () => onSignIn(provider.id as CloudProviderId)) },
+              { id: 'folder', label: 'Use its folder on this computer', onSelect: () => void run(provider.id, provider.id, () => onConnect(provider.id)) }
+            ]} />
           ) : isDesktop ? (
             <Button
               variant="secondary"
@@ -202,42 +162,54 @@ export const StorageConnectionsPanel: React.FC<StorageConnectionsPanelProps> = (
             >
               Connect
             </Button>
-          ) : !hasConnected ? (
-            <StatusPill tone="neutral">Desktop app</StatusPill>
+          ) : desktopAppLink ? (
+            <Button
+              variant="secondary"
+              data-testid={`open-desktop-${provider.id}`}
+              onClick={() => { window.location.href = desktopAppLink; }}
+            >
+              Open Desktop App
+            </Button>
           ) : null}
         </Row>
         {error?.provider === provider.id ? (
           <div style={{ padding: '0 14px 12px' }}><Alert type="error" showIcon role="alert" title={error.text} /></div>
         ) : null}
-        {local.map((item) => (
-          <Row key={item.locationId} child testId={`storage-location-${item.locationId}`} title={item.name} text={item.path}>
-            <StatusPill tone={LOCATION_STATE[item.state].tone}>
-              {item.account && item.state === 'unavailable' ? 'Sign in again' : LOCATION_STATE[item.state].label}
-            </StatusPill>
-            {item.state === 'connected' ? null : (
-              <Button
-                variant="secondary"
-                disabled={busy !== null}
-                onClick={() => void run(provider.id, item.locationId, () => (item.account && onSignIn ? onSignIn(provider.id as CloudProviderId) : onReconnect(item.locationId)))}
-              >
-                {item.account ? 'Sign in' : 'Reconnect'}
-              </Button>
-            )}
-            {readOnly ? null : more(item.name, [{
+        {local.map((item) => {
+          const locItems: MenuItem[] = [];
+          if (onOpenSourceLocation && item.state === 'connected') {
+            locItems.push({
+              id: 'open-source-location',
+              label: 'Show Source Location',
+              icon: <ExternalSquare size={14} />,
+              onSelect: () => void run(provider.id, item.locationId, () => onOpenSourceLocation(item.locationId))
+            });
+          }
+          if (!readOnly) {
+            locItems.push({
               id: 'disconnect',
               label: 'Disconnect',
               danger: true,
               onSelect: () => setDisconnecting({
                 provider: provider.id,
                 name: item.name,
-                text: item.account
-                  ? 'You are signed out of it on this computer. Folders you added from it show as not reachable until you sign in again. No file is changed.'
-                  : 'You can no longer choose it for new Projects. Projects already on it keep working, and no file is changed.',
+                text: item.account ? 'You are signed out of it on this computer. Folders you added from it show as not reachable until you sign in again. No file is changed.' : 'You can no longer choose it for new Projects. Projects already on it keep working, and no file is changed.',
                 run: () => onDisconnect(item.locationId)
               })
-            }])}
-          </Row>
-        ))}
+            });
+          }
+          return (
+            <Row key={item.locationId} child testId={`storage-location-${item.locationId}`} title={item.name} text={item.path}>
+              <StatusPill tone={LOCATION_STATE[item.state].tone}>{item.account && item.state === 'unavailable' ? 'Sign in again' : LOCATION_STATE[item.state].label}</StatusPill>
+              {item.state === 'connected' ? null : (
+                <Button variant="secondary" disabled={busy !== null} onClick={() => void run(provider.id, item.locationId, () => (item.account && onSignIn ? onSignIn(provider.id as CloudProviderId) : onReconnect(item.locationId)))}>
+                  {item.account ? 'Sign in' : 'Reconnect'}
+                </Button>
+              )}
+              {locItems.length > 0 ? more(item.name, locItems) : null}
+            </Row>
+          );
+        })}
         {organisation.map((item) => {
           const disconnected = item.state === 'disconnected';
           const connected = item.state === 'connected';
@@ -271,51 +243,37 @@ export const StorageConnectionsPanel: React.FC<StorageConnectionsPanelProps> = (
 
   return (
     <div data-testid="storage-connections-panel" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-5)', maxWidth: 760 }}>
-      <p style={{ margin: 0, fontSize: 13, color: 'var(--cw-text-secondary)' }}>
-        {isDesktop
-          ? 'Your files stay in your own storage. Creative Work OS only accesses locations you authorise.'
-          : 'Your files stay in your own storage. Connect Local Disk, NAS and cloud folders in the desktop app.'}
-      </p>
-
-      {/* Group 1: Local (§13) */}
-      <section aria-labelledby="storage-group-local" data-testid="storage-group-local" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
-        <h2 id="storage-group-local" style={groupHeadingStyle}>Local</h2>
+      <section aria-labelledby="storage-local" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
+          <h2 id="storage-local" style={headingStyle}>Local Storage</h2>
+          <LearnMore topic="storage_libraries" about="storage" />
+        </div>
         <div style={cardStyle}>
           <Row
             testId="storage-local-disk"
-            icon={<ComputerIcon size={18} />}
+            icon={<ComputerIcon size={20} />}
             title="Local Disk"
-            text={isDesktop ? 'Built into this computer. Access stays limited to folders you authorise.' : 'Local Disk is built into the installed desktop app on your computer.'}
+            text={isDesktop ? 'Available by default on this computer. Accesses only authorised files and folders.' : 'Requires the desktop application to access folders on your computer.'}
           >
-            {isDesktop && overview ? <StatusPill tone="success">Connected</StatusPill> : <StatusPill tone="neutral">Desktop app</StatusPill>}
+            {isDesktop && overview ? (
+              <StatusPill tone="success">Connected</StatusPill>
+            ) : !isDesktop && desktopAppLink ? (
+              <Button variant="secondary" data-testid="open-desktop-local" onClick={() => { window.location.href = desktopAppLink; }}>
+                Open Desktop App
+              </Button>
+            ) : null}
           </Row>
-          {localAuthorisedFolders.map((folder) => (
-            <Row key={folder.locationId} child testId={`storage-local-folder-${folder.locationId}`} title={folder.name} text={folder.path}>
-              <StatusPill tone={LOCATION_STATE[folder.state].tone}>{LOCATION_STATE[folder.state].label}</StatusPill>
-            </Row>
-          ))}
         </div>
       </section>
 
-      {/* Group 2: NAS (§13) */}
-      <section aria-labelledby="storage-group-nas" data-testid="storage-group-nas" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
-        <h2 id="storage-group-nas" style={groupHeadingStyle}>NAS</h2>
-        {loading ? <LoadingRows label="Loading NAS storage" rowHeight={44} /> : NAS_PROVIDERS.map(renderProviderCard)}
+      <section aria-labelledby="storage-network" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
+        <h2 id="storage-network" style={headingStyle}>Network Storage</h2>
+        {loading ? <LoadingRows label="Loading network storage" rowHeight={44} /> : NETWORK_PROVIDERS.map(renderProviderCard)}
       </section>
 
-      {/* Group 3: Cloud (§13) */}
-      <section aria-labelledby="storage-group-cloud" data-testid="storage-group-cloud" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
-          <h2 id="storage-group-cloud" style={groupHeadingStyle}>Cloud</h2>
-          <LearnMore topic="storage_libraries" about="storage" />
-        </div>
-        {loading ? (
-          <LoadingRows label="Loading cloud storage" rowHeight={44} />
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
-            {CLOUD_PROVIDERS.map(renderProviderCard)}
-          </div>
-        )}
+      <section aria-labelledby="storage-cloud" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
+        <h2 id="storage-cloud" style={headingStyle}>Cloud Storage</h2>
+        {loading ? <LoadingRows label="Loading cloud storage" rowHeight={44} /> : CLOUD_PROVIDERS.map(renderProviderCard)}
       </section>
 
       <ConfirmDialog

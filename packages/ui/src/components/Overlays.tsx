@@ -1,9 +1,10 @@
 import { anchorPanelEnd, anchorPanelStart } from './anchorPanel';
 import { useMenuDismissal, useTemporaryOverlay } from './useTemporaryOverlay';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Input, Menu as AntMenu, Modal, Typography, type MenuProps } from 'antd';
+import { Button as AntButton, Input, Menu as AntMenu, Modal, Tooltip, Typography, type MenuProps } from 'antd';
 import { Button } from './Button';
 import { ChevronDown, More } from './Icons';
+import { inferActionIcon } from './actionIcon';
 import { useLeaveGuard } from './SidePanel';
 
 export interface MenuItem {
@@ -153,9 +154,47 @@ export const PopoverMenu: React.FC<{
   const containerRef = useMenuDismissal(open, () => setOpen(false));
   const menuRef = useRef<HTMLDivElement>(null);
 
+  const isOverflowTrigger =
+    !header &&
+    !inlineAfter &&
+    (triggerLabel === '⋯' || (React.isValidElement(triggerLabel) && triggerLabel.type === More));
+
   useLayoutEffect(() => {
     if (open) menuRef.current?.querySelector<HTMLElement>(ITEM_SELECTOR)?.focus({ preventScroll: true });
   }, [open]);
+
+  // Universal Single-Action & Overflow Menu Rule:
+  // - 0 actions: render nothing and reserve no space.
+  // - 1 action: render a direct icon button with tooltip instead of a three-dot menu.
+  // - 2+ actions: render the standard three-dot overflow menu.
+  if (isOverflowTrigger) {
+    if (items.length === 0) return null;
+    if (items.length === 1) {
+      const only = items[0]!;
+      const iconSize = inRow ? 14 : 16;
+      const actionIcon = only.icon ?? inferActionIcon(only, iconSize);
+      const tooltipText = only.note ? `${only.label} — ${only.note}` : only.label;
+      return (
+        <Tooltip title={tooltipText}>
+          <AntButton
+            type="text"
+            danger={Boolean(only.danger)}
+            disabled={Boolean(disabled || only.disabled)}
+            size={inRow ? 'small' : 'middle'}
+            className={`cw-icon-button${triggerClassName ? ` ${triggerClassName}` : ''}`}
+            data-testid={only.testId ?? triggerTestId}
+            aria-label={only.label}
+            aria-current={only.current || triggerCurrent ? 'page' : undefined}
+            icon={actionIcon}
+            onClick={(event) => {
+              if (inRow) event.stopPropagation();
+              if (!disabled && !only.disabled) only.onSelect();
+            }}
+          />
+        </Tooltip>
+      );
+    }
+  }
 
   return (
     <div

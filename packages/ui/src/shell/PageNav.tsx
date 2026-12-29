@@ -1,14 +1,11 @@
 import React from 'react';
 
 export interface PageNavProps {
-  /** Retained optional for API compatibility; standalone Up button removed per §25. */
+  /** Retained optional for API compatibility; visible breadcrumbs and standalone Up buttons are universally removed. */
   onUp?: () => void;
-  /** Retained optional for API compatibility; visible breadcrumbs removed per §10. */
+  /** Retained for internal navigation contracts; visible breadcrumbs are universally disabled. */
   trail: Array<{ label: string; onOpen?: () => void }>;
 }
 
-/**
- * Visible breadcrumbs and standalone Up buttons have been removed per §10 & §25.
- * Navigation history and Back navigation are preserved in the shell header.
- */
+/** Universal Design System Rule: visible breadcrumb bars are removed across the entire product. */
 export const PageNav: React.FC<PageNavProps> = () => null;

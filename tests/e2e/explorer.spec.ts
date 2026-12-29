@@ -129,9 +129,9 @@ test('Project Work Space: real folders, the same place in both views, and dates 
   for (const [column, text] of [['description', 'Living, kitchen'], ['stage', 'Design Development'], ['progress', 'In Progress']]) {
     await expect(ground.locator(`[data-col="${column}"]`)).toContainText(text!);
   }
-  await expect(list).not.toContainText(/Modified|\b20\d\d\b|4\.2 MB|A-101|Available|Local Disk/);
-  await expect(page.getByTestId('ws-add')).toHaveText('+ Add');
-  await expect(page.getByTestId('ws-toolbar').getByRole('button')).toHaveText(['View', '']);
+  await expect(list).not.toContainText(/Modified|\b20\d\d\b|4\.2 MB|Available|Local Disk/);
+  await expect(page.getByTestId('ws-toolbar').getByRole('button')).toHaveText(['+ Add']);
+  await expect(page.getByTestId('ws-secondary-toolbar').getByRole('button')).toHaveText(['View', '']);
 
   // Every column stays in line, whatever the length of a name.
   const lefts = await list.locator('[data-col="stage"]').evaluateAll((cells) => new Set(cells.map((cell) => Math.round(cell.getBoundingClientRect().left))).size);
@@ -163,7 +163,9 @@ test('Project Work Space: real folders, the same place in both views, and dates 
   await expect(page.getByTestId('ws-colheader-stage')).toHaveCount(0);
   await expect(ground.locator('[data-col="storage"]')).toHaveText('Local Disk');
   await page.getByTestId('ws-view').click();
-  await page.getByTestId('reset-view').click();
+  await expect(page.getByTestId('reset-view')).toHaveCount(0);
+  await page.getByTestId('show-stage').check();
+  await page.getByTestId('show-storage').uncheck();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('ws-colheader-stage')).toBeVisible();
   await expect(page.getByTestId('ws-colheader-storage')).toHaveCount(0);
@@ -182,7 +184,7 @@ test('Project Work Space: real folders, the same place in both views, and dates 
 
   // Into a folder, choose a file, change the view: the folder and the choice stay.
   await folder(page, 'Floor Plans').dblclick();
-  await expect(page.locator('.cw-page-title')).toHaveText('Floor Plans');
+  await expect(nav(page).locator('[aria-current="page"]')).toHaveText('Floor Plans');
   await nameOf(ground).click();
   await setView(page, 'tiles');
   await expect(ground).toHaveAttribute('aria-selected', 'true');
@@ -194,14 +196,14 @@ test('Project Work Space: real folders, the same place in both views, and dates 
   expect(await page.locator('[data-row]').evaluateAll((tiles) => new Set(tiles.map((tile) => Math.round(tile.getBoundingClientRect().top))).size)).toBe(1);
   await expect(page.getByRole('grid')).not.toContainText(/Modified/);
 
-  // The four arrows move between tiles, Space shows the details (without Modified date per §04).
+  // The four arrows move between tiles, Space shows the details with the date.
   await ground.focus();
   await page.keyboard.press('ArrowRight');
   await expect(file(page, s.items['01 Drawings/Floor Plans/Roof plan.pdf']!)).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Space');
   const details = page.getByTestId('ws-details-popover');
-  await expect(details).not.toContainText('Modified date');
+  await expect(details).toContainText('Modified date');
   await expect(details).toContainText('4.2 MB');
   await expect(details).toContainText('Local Disk');
   await page.keyboard.press('Escape');
@@ -450,7 +452,7 @@ test('My Work: files outside Projects, and Add to Projects from both sides', asy
   await setView(page, 'tiles');
   await folder(page, 'References').dblclick();
   await folder(page, 'Details').dblclick();
-  await expect(page.locator('.cw-page-title')).toHaveText('Details');
+  await expect(nav(page)).toContainText('Others/References/Details');
   // Stage is off for a person's own files, and one tick away.
   await expect(sill).not.toContainText('Concept');
   await page.getByTestId('ws-view').click();
@@ -481,7 +483,7 @@ test('My Work: files outside Projects, and Add to Projects from both sides', asy
 
   // The other side: a folder that is chosen inside the Project, and the same file again.
   await page.getByTestId('ws-add').click();
-  await page.getByRole('menuitem', { name: 'Add from My Work…' }).click();
+  await page.getByTestId('add-from-workspace-btn').click();
   const from = page.getByRole('dialog', { name: 'Add from My Work to Riverside House' });
   await from.getByLabel('Search My Work').fill('sill');
   await from.locator('.ant-tree-checkbox').first().click();
@@ -489,7 +491,7 @@ test('My Work: files outside Projects, and Add to Projects from both sides', asy
   await expect(toast).toContainText('Already added to this Project.');
   await expect(added).toHaveCount(1);
   await page.getByTestId('ws-add').click();
-  await page.getByRole('menuitem', { name: 'Add from My Work…' }).click();
+  await page.getByTestId('add-from-workspace-btn').click();
   await from.getByLabel('Search My Work').fill('materials');
   await from.locator('.ant-tree-checkbox').first().click();
   await from.getByTestId('add-from-workspace-confirm').click();

@@ -13,7 +13,7 @@ import {
   AddFilesButton, cleanPath, DeleteFileDialog, DesktopOnlyDialog, eachFile, ELSEWHERE, FileDetails, FilePicture, FilePreview, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, LockMark, NewFolderDialog,
   OpenElsewhereDialog, RenameDialog, SourcesDialog, PartlyReadNote, toastMoved, TransferDialog, type DesktopApp, type FileFailure, type FilePlace
 } from './FileParts';
-import { ChevronIcon, DeleteIcon } from '../components/Icons';
+import { ChevronIcon, DeleteIcon, StorageIcon } from '../components/Icons';
 import { ConfirmDialog, ContextMenu, contextMenuKeyboardAnchor, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -137,7 +137,7 @@ export function libraryTrail(tree: LibraryTreeNode[], place: { folder?: string |
 /** A Library with one folder opens in it. A line for that folder alone would only be one more click. */
 export const onlyLibraryFolder = (tree: LibraryTreeNode[]) => (tree.length === 1 && tree[0]!.entry.isDirectory ? tree[0] : undefined);
 
-const SORTS: Array<{ id: LibrarySortOption; label: string }> = [{ id: 'name_asc', label: 'Name A to Z' }, { id: 'name_za', label: 'Name Z to A' }, { id: 'file_type', label: 'Kind of file' }];
+const SORTS: Array<{ id: LibrarySortOption; label: string }> = [{ id: 'name_asc', label: 'Name A to Z' }, { id: 'name_za', label: 'Name Z to A' }, { id: 'date_modified', label: 'Newest change first' }, { id: 'file_type', label: 'Kind of file' }];
 
 /** Library and Project Library: the same Explorer as Files, with a description for each file and pictures in the gallery (UX items 43 to 45). */
 export const LibraryView: React.FC<LibraryViewProps> = ({
@@ -581,9 +581,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       data-testid={scope === 'organisation_library' ? 'org-library-view' : 'project-library-view'}
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
     >
-      <PageHead level={scope === 'organisation_library' ? 1 : 2} title={inside ? inside.entry.displayName : heading} toolsLabel={`${heading} tools`}
-        about={inside ? undefined : (scope === 'project_library' ? 'project_project_library' : 'library')} note={inside ? heading : (!folderId && only ? <>From the folder <strong>{only.entry.displayName}</strong>.</> : null)}
-        primaryAction={canManageSection ? (
+      <PageHead level={scope === 'organisation_library' ? 1 : 2} title={heading} toolsLabel={`${heading} tools`}
+        about={scope === 'project_library' ? 'project_project_library' : 'library'} note={!folderId && only ? <>From the folder <strong>{only.entry.displayName}</strong>.</> : null}
+        tools={canManageSection ? (
           <AddFilesButton primary testId="library-add-btn" disabled={isOffline} onAddFiles={onAddFiles} onAddFolder={onAddFolder} desktopApp={desktopApp}
             more={[{ id: 'new-folder', group: 'new', label: inside ? `New Folder in ${inside.entry.displayName}` : 'New Folder', onSelect: () => setNewFolder({ parent: inside && isReachable(inside.entry) ? inside.entry : null }) }]} />
         ) : null}
@@ -593,14 +593,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           ) : null}
           <ViewPanel ariaLabel="View" testId="library-view-btn">
             <LayoutChoice value={gallery ? 'tiles' : 'details'} onChange={(mode) => void onUpdatePreferences({ layout: mode === 'tiles' ? 'gallery' : 'list' })} />
-            <ViewChoice heading="Sort" value={preferences.sortBy === 'date_modified' ? 'name_asc' : preferences.sortBy} options={SORTS.map((sort) => ({ ...sort, testId: `sort-${sort.id}` }))} onChange={(sortBy) => void onUpdatePreferences({ sortBy })} />
+            <ViewChoice heading="Sort" value={preferences.sortBy} options={SORTS.map((sort) => ({ ...sort, testId: `sort-${sort.id}` }))} onChange={(sortBy) => void onUpdatePreferences({ sortBy })} />
             <div className="cw-view-group">
               <ViewHeading>Show</ViewHeading>
               <Checkbox checked={preferences.showDescriptions} onChange={(e) => void onUpdatePreferences({ showDescriptions: e.target.checked })}>Descriptions</Checkbox>
               {canManageSection ? <Checkbox checked={includeHidden} onChange={(e) => { setIncludeHidden(e.target.checked); void onReload(e.target.checked); }}>Hidden items</Checkbox> : null}
             </div>
           </ViewPanel>
-          {canManageSection ? <PopoverMenu triggerLabel="⋯" ariaLabel="Library actions" items={[{ id: 'manage-sources', label: 'Manage Sources', onSelect: () => setManageSourcesOpen(true) }]} /> : null}
+          {canManageSection ? <PopoverMenu triggerLabel="⋯" ariaLabel="Library actions" items={[{ id: 'manage-sources', label: 'Manage Sources', icon: <StorageIcon size={16} />, onSelect: () => setManageSourcesOpen(true) }]} /> : null}
         </>}>
         {isOffline ? <StatusPill tone="warning">Offline. This is what was last seen.</StatusPill> : null}
       </PageHead>
@@ -725,7 +725,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             ...(details.description && details.descriptionUpdatedAt && details.descriptionUpdatedBy ? [['Described by', `${details.descriptionUpdatedBy}, ${formatDateTime(details.descriptionUpdatedAt)}`] as const] : []),
             ['Where it is', details.availability === 'permission_revoked' || details.availability === 'provider_permission_revoked' ? 'You cannot open this place' : details.storageLocationLabel ?? details.connectionDisplayName],
             ['Kind', details.isDirectory ? 'Folder' : details.fileType ?? inferDocumentFileType(details.displayName, false)],
-            ...(details.isDirectory ? [['Holds', countText(nodeById.get(details.inclusionId))] as const] : [['Size', fileSizeText(details.fileSizeBytes)] as const])
+            ...(details.isDirectory ? [['Holds', countText(nodeById.get(details.inclusionId))] as const] : [['Size', fileSizeText(details.fileSizeBytes)] as const]),
+            ['Modified date', details.lastModifiedAt ? formatDateTime(details.lastModifiedAt) : 'Not known']
           ]}
           preview={details.isDirectory ? undefined : <FilePreview key={details.inclusionId} name={details.displayName} read={onReadFile && isReachable(details) ? () => onReadFile(details) : undefined} />}
           actions={

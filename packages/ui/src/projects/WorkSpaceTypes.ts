@@ -20,7 +20,14 @@ export type WorkSpaceProgressValue =
 
 export type WorkSpaceSortField = 'name' | 'stage' | 'progress';
 
-export type WorkSpaceMetadataColumn = 'description' | 'stage' | 'progress' | 'storage';
+export type WorkSpaceMetadataColumn = 'description' | 'stage' | 'progress' | 'application' | 'referenceNumber' | 'storage';
+
+export interface OthersSectionModel {
+  id: string;
+  name: string;
+  parentId: string | null;
+  sortOrder: number;
+}
 
 export interface WorkSpaceViewPreferences {
   viewMode: 'details' | 'tiles';
@@ -36,17 +43,21 @@ export interface WorkSpaceViewPreferences {
   expandedFolderKeys: string[];
 }
 
-/** One saved record holds the choices of all three pages. Each page has its own. */
+/** One saved record holds independent view choices for Project Files, standalone Projects, standalone Others, and both sections inside All / My Work. */
 export interface SavedViewPreferences extends WorkSpaceViewPreferences {
   workspaceView?: Partial<WorkSpaceViewPreferences>;
   projectsView?: ProjectsViewPreferences;
+  myWorkProjectsView?: ProjectsViewPreferences;
+  myWorkOthersView?: Partial<WorkSpaceViewPreferences>;
+  othersSections?: OthersSectionModel[];
+  othersSectionAssignments?: Record<string, string>;
 }
 
 export const DEFAULT_FILE_VIEW: WorkSpaceViewPreferences = {
   viewMode: 'details', sortBy: 'name', sortDirection: 'asc', hiddenColumns: [], showStorage: false, columnWidths: {}, columnOrder: [], hideFolderCounts: false, expandedFolderKeys: []
 };
-/** Stage and Progress are about Project work, so a person's own files start without them. */
-export const WORKSPACE_FILE_VIEW: WorkSpaceViewPreferences = { ...DEFAULT_FILE_VIEW, hiddenColumns: ['stage', 'progress'] };
+/** Stage, Progress, Application and Reference No. are Project Files columns by default; Others starts with Name and Description. */
+export const WORKSPACE_FILE_VIEW: WorkSpaceViewPreferences = { ...DEFAULT_FILE_VIEW, hiddenColumns: ['stage', 'progress', 'application', 'referenceNumber'] };
 
 export interface WorkSpaceFilterState {
   stage?: string;

@@ -1078,6 +1078,36 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
       );
     }
 
+    case 'divider': {
+      const orientation = p.orientation === 'vertical' ? 'vertical' : 'horizontal';
+      const label = String(p.label ?? '');
+      if (orientation === 'vertical') {
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', minHeight: 120, padding: '8px 4px' }}>
+            <div style={{ width: 2, flex: 1, background: 'var(--cw-border-control)', borderRadius: 1 }} />
+          </div>
+        );
+      }
+      return (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 6px' }}>
+          <div style={{ height: 1, flex: 1, background: 'var(--cw-border-control)' }} />
+          {canEdit || label ? (
+            <Input
+              readOnly={!canEdit}
+              value={label}
+              placeholder="Divider"
+              aria-label="Divider label"
+              onPointerDown={(e) => e.stopPropagation()}
+              onChange={(e) => onUpdatePayload(item.id, { label: e.target.value })}
+              variant="borderless"
+              style={{ width: Math.max(72, Math.min(180, (label.length || 7) * 9)), textAlign: 'center', fontSize: 11.5, fontWeight: 500, color: 'var(--cw-text-secondary)', padding: 0 }}
+            />
+          ) : null}
+          <div style={{ height: 1, flex: 1, background: 'var(--cw-border-control)' }} />
+        </div>
+      );
+    }
+
     case 'comment_pin': {
       return (
         <div style={{ padding: '10px 12px', background: 'var(--cw-warning-bg)', border: '1px solid var(--cw-warning-border)', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>

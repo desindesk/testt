@@ -5,7 +5,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import {
   ConfirmDialog,
   DesignSystemProvider,
+  MyWorkProjects,
   MyWorkSidebar,
+  MyWorkSwitch,
   ProjectsBrowserView,
   StorageProviderBadge,
   WorkSpaceView,
@@ -57,7 +59,7 @@ describe('Projects Refinement — Unit & Component Verification', () => {
     expect(expired.tone).toBe('danger');
   });
 
-  it('sorts Projects naturally (Project 1, Project 2, Project 10), by created date, and by storage (without modified_at)', () => {
+  it('sorts Projects naturally (Project 1, Project 2, Project 10), by created/modified dates, and by storage', () => {
     const items: ProjectBrowserItem[] = [
       { id: 'p10', name: 'Project 10', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-05-01T00:00:00Z' },
       { id: 'p2', name: 'Project 2', createdAt: '2026-03-01T00:00:00Z', updatedAt: '2026-02-01T00:00:00Z' },
@@ -72,6 +74,7 @@ describe('Projects Refinement — Unit & Component Verification', () => {
     expect(sortProjects(items, 'name', 'asc', facts).map((p) => p.name)).toEqual(['Project 1', 'Project 2', 'Project 10']);
     expect(sortProjects(items, 'name', 'desc', facts).map((p) => p.name)).toEqual(['Project 10', 'Project 2', 'Project 1']);
     expect(sortProjects(items, 'created_at', 'desc', facts).map((p) => p.id)).toEqual(['p2', 'p1', 'p10']);
+    expect(sortProjects(items, 'modified_at', 'desc', facts).map((p) => p.id)).toEqual(['p10', 'p1', 'p2']);
     expect(sortProjects(items, 'storage', 'asc', facts).map((p) => p.id)).toEqual(['p2', 'p1', 'p10']); // Google Drive < Local Disk < NAS
 
     const trashed: ProjectBrowserItem[] = [
@@ -135,6 +138,7 @@ describe('Projects Refinement — Unit & Component Verification', () => {
         canManageHierarchy
         readOnlyOrg={false}
         recentProjectIds={['p1', 'p2']}
+        switcher={<MyWorkSwitch value="Projects" onChange={() => undefined} />}
         onOpenNewProject={() => undefined}
         onOpenProject={() => undefined}
         onCreateSection={() => undefined}
@@ -151,8 +155,13 @@ describe('Projects Refinement — Unit & Component Verification', () => {
     const primaryButtons = Array.from(primaryToolbar.querySelectorAll('button'));
     expect(primaryButtons.map((b) => b.dataset.testid)).toEqual(['new-project-button']);
 
-    // Row 2 left holds Archive icon beside tabs; Row 2 right holds + Add Section, View, Settings icon
-    expect(screen.getByTestId('projects-filter-archived')).toBeTruthy();
+    // Row 2 left: Projects | Others | All + Archive icon immediately beside All (§02)
+    const row2Left = document.querySelector('.cw-page-parts-left');
+    expect(row2Left).not.toBeNull();
+    expect(row2Left?.querySelector('[data-testid="mywork-switch"]')).not.toBeNull();
+    expect(row2Left?.querySelector('[data-testid="projects-filter-archived"]')).not.toBeNull();
+
+    // Row 2 secondary toolbar: + Add Section, View, Settings icon
     const secondaryToolbar = screen.getByRole('toolbar', { name: 'Projects secondary tools' });
     const secondaryButtons = Array.from(secondaryToolbar.querySelectorAll('button'));
     expect(secondaryButtons.map((b) => b.dataset.testid)).toEqual([
@@ -167,6 +176,8 @@ describe('Projects Refinement — Unit & Component Verification', () => {
     // Direct Project renders BEFORE Subsection (§20) inside official Ant Design Nested Collapse
     expect(document.querySelector('.cw-sections-collapse.ant-collapse')).not.toBeNull();
     expect(document.querySelector('.cw-sections-collapse.ant-collapse .cw-subsections-collapse.ant-collapse')).not.toBeNull();
+    // Universal rule: zero Section/Subsection decorative icons
+    expect(document.querySelector('.cw-section-icon')).toBeNull();
     const rows = Array.from(document.querySelectorAll('[data-row]')).map((el) => el.getAttribute('data-row'));
     expect(rows).toEqual(['s1', 'p1', 'sub1', 'p2']);
 
@@ -174,13 +185,13 @@ describe('Projects Refinement — Unit & Component Verification', () => {
     expect(screen.getByTestId('project-storage-p1').textContent).toContain('Local Disk');
     expect(screen.getByTestId('project-storage-p1').textContent).toContain('NAS');
 
-    // View dropdown omits Reset View, Projects I work on, Archived Projects, Date modified (§04, §06)
+    // View dropdown omits Reset View, Projects I work on, Archived Projects (§06)
     fireEvent.click(screen.getByTestId('projects-view'));
     expect(screen.queryByTestId('reset-view')).toBeNull();
     expect(screen.queryByText('Projects I work on')).toBeNull();
     expect(screen.getByTestId('projects-sort-name')).toBeTruthy();
     expect(screen.getByTestId('projects-sort-created')).toBeTruthy();
-    expect(screen.queryByTestId('projects-sort-modified')).toBeNull();
+    expect(screen.getByTestId('projects-sort-modified')).toBeTruthy();
     expect(screen.getByTestId('projects-sort-storage')).toBeTruthy();
   });
 
@@ -218,9 +229,10 @@ describe('Projects Refinement — Unit & Component Verification', () => {
     expect(screen.getByTestId('trash-delete-selected')).toBeTruthy();
   });
 
-  it('PageNav removes standalone Up button and breadcrumbs (§10, §25) and WorkSpaceView hides duplicate Project root (§23)', () => {
+  it('PageNav renders no breadcrumbs or Up button and WorkSpaceView hides duplicate Project root without storage breadcrumbs', () => {
     const { container } = render(wrap(<PageNav onUp={() => undefined} trail={[{ label: 'Drawings' }]} />));
     expect(screen.queryByTestId('page-up')).toBeNull();
+    expect(screen.queryByTestId('page-nav')).toBeNull();
     expect(container.textContent).toBe('');
 
     const rootEntry = {
@@ -308,10 +320,13 @@ describe('Projects Refinement — Unit & Component Verification', () => {
       />
     ));
 
-    // Redundant root folder row hidden (§23); Drawings is directly shown; breadcrumbs removed (§10)
+    // Redundant root folder row hidden (§23); Drawings is directly shown
     expect(screen.queryByTestId('ws-folder-heading-conn-1::')).toBeNull();
     expect(screen.getByTestId('ws-folder-heading-conn-1::Drawings')).toBeTruthy();
+    // Universal breadcrumb removal: no visible storage breadcrumb bar or page-nav
     expect(screen.queryByTestId('ws-storage-breadcrumbs')).toBeNull();
+    expect(screen.queryByTestId('page-nav')).toBeNull();
+    expect(screen.queryByTestId('page-up')).toBeNull();
   });
 
   it('Pinned items have no permanent three-dot menu button while preserving accessible Unpin', () => {
@@ -335,5 +350,63 @@ describe('Projects Refinement — Unit & Component Verification', () => {
     expect(validateNewFolderName('Design Development')).toBeNull();
     expect(validateNewFolderName('Bad/Name')).toBeTruthy();
     expect(validateNewFolderName('Trailing.')).toBeTruthy();
+  });
+
+  it('MyWorkProjects supports independent List/Gallery, Description, Storage, and sorting without Changed today labels', () => {
+    const onChangeView = vi.fn();
+    const projects: ProjectBrowserItem[] = [
+      { id: 'p2', name: 'Project 2', description: 'Second timber build', lifecycle: 'active' },
+      { id: 'p10', name: 'Project 10', description: 'Tenth pavilion', lifecycle: 'active' },
+      { id: 'p1', name: 'Project 1', description: 'First courtyard', lifecycle: 'active' }
+    ];
+    const facts = new Map<string, ProjectFacts>([
+      ['p1', { storage: ['local_fs'], changedAt: new Date().toISOString() }],
+      ['p2', { storage: ['nas_smb'], changedAt: new Date().toISOString() }],
+      ['p10', { storage: ['google_drive'], changedAt: new Date().toISOString() }]
+    ]);
+
+    const { rerender } = render(wrap(
+      <MyWorkProjects
+        projects={projects}
+        loadState="ready"
+        facts={facts}
+        view={{ viewMode: 'tiles', showDescription: true, showStorage: true, sortBy: 'name', sortDirection: 'asc' }}
+        onChangeView={onChangeView}
+        onOpen={vi.fn()}
+        onShowAll={vi.fn()}
+      />
+    ));
+
+    // Gallery mode active, no "Changed today" / Date Modified text
+    expect(screen.getByTestId('mywork-projects-gallery')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Changed today|Modified/);
+    expect(screen.getByTestId('mywork-project-desc-p1').textContent).toBe('First courtyard');
+    expect(screen.getByTestId('mywork-project-storage-p1').textContent).toContain('Local Disk');
+
+    // Natural sort order: Project 1, Project 2, Project 10
+    const galleryOrder = Array.from(document.querySelectorAll('[data-testid^="mywork-project-p"]')).map((el) => el.getAttribute('data-testid'));
+    expect(galleryOrder).toEqual(['mywork-project-p1', 'mywork-project-p2', 'mywork-project-p10']);
+
+    // Open Projects View dropdown and switch to List
+    fireEvent.click(screen.getByTestId('mywork-projects-view'));
+    expect(screen.queryByTestId('reset-view')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: /List/i }));
+    expect(onChangeView).toHaveBeenCalledWith({ viewMode: 'details' });
+
+    // Re-render in List mode and verify list rows render cleanly
+    rerender(wrap(
+      <MyWorkProjects
+        projects={projects}
+        loadState="ready"
+        facts={facts}
+        view={{ viewMode: 'details', showDescription: true, showStorage: true, sortBy: 'name', sortDirection: 'desc' }}
+        onChangeView={onChangeView}
+        onOpen={vi.fn()}
+        onShowAll={vi.fn()}
+      />
+    ));
+    expect(screen.getByTestId('mywork-projects-list')).toBeTruthy();
+    const listOrder = Array.from(document.querySelectorAll('[data-testid^="mywork-project-p"]')).map((el) => el.getAttribute('data-testid'));
+    expect(listOrder).toEqual(['mywork-project-p10', 'mywork-project-p2', 'mywork-project-p1']);
   });
 });

@@ -6,17 +6,24 @@ import {
   BoardConnectorItem,
   BoardRecordProgress,
   BoardShareAccessLevel,
+  BoardSpatialIndex,
   VisualBoardMeta,
   VisualBoardWorkspacePayload,
   computeAlignedPositions,
   computeDistributedPositions,
+  computeSmartSnap,
+  computeVisibleWorldRect,
+  cullVisibleConnectors,
+  diffBoardSnapshots,
   exportBoardToMarkdown,
   exportBoardToPlainText,
   exportBoardToWordHtml
 } from '@cwos/domain';
 import { Button } from '../components/Button';
-import { ArrowLeft, CloseIcon } from '../components/Icons';
+import { ArrowLeft, CloseIcon, Sparkle } from '../components/Icons';
 import { ConfirmDialog, Dialog, PopoverMenu, type MenuItem } from '../components/Overlays';
+import { BoardAiAssistPanel, type BoardAiProposedCard } from './BoardAiAssistPanel';
+import { BoardAutosaveQueue, formatBoardSaveStatus, type BoardSaveStatus } from './boardAutosave';
 import type { BoardPickerItem } from './BoardsWorkspace';
 import { freePlace, type Box } from './freePlace';
 import { RecordPicker } from './RecordPicker';
@@ -41,6 +48,7 @@ import {
   HighlightOutlined,
   InsertRowRightOutlined,
   LinkOutlined,
+  MinusOutlined,
   PictureOutlined,
   PlusCircleOutlined,
   RiseOutlined,
@@ -121,6 +129,7 @@ const TOOLBAR_ITEMS: Array<{
   { kind: 'video', label: 'Video', icon: <VideoCameraOutlined />, defaultWidth: 300, defaultPayload: { title: 'Video Reference', url: '' } },
   { kind: 'audio', label: 'Audio', icon: <SoundOutlined />, defaultWidth: 280, defaultPayload: { title: 'Audio Note', url: '' } },
   { kind: 'map', label: 'Place', icon: <EnvironmentOutlined />, defaultWidth: 300, defaultPayload: { title: 'Site Pin', address: '', lat: 37.7955, lng: -122.3937 } },
+  { kind: 'divider', label: 'Divider', icon: <MinusOutlined />, defaultWidth: 360, defaultHeight: 44, defaultPayload: { label: '', orientation: 'horizontal' } },
   { kind: 'comment_pin', label: 'Comment', icon: <CommentOutlined />, defaultWidth: 220, defaultPayload: { text: '' } }
 ];
 
@@ -149,7 +158,7 @@ const MAIN_TOOLS: ToolKind[] = ['image', 'note', 'column', 'text'];
 const MORE_TOOLS: Array<{ heading: string; kinds: ToolKind[] }> = [
   { heading: 'Write', kinds: ['sticky_note', 'todo_list', 'document', 'comment_pin', 'table'] },
   { heading: 'Files, links and Boards', kinds: ['file_ref', 'folder_ref', 'link', 'nested_board', 'video', 'audio', 'map'] },
-  { heading: 'Draw', kinds: ['connector', 'shape', 'drawing', 'swatch'] }
+  { heading: 'Draw', kinds: ['connector', 'shape', 'drawing', 'swatch', 'divider'] }
 ];
 /** How tall an item is before it is drawn, near enough to find a free place for it. */
 const USUAL_HEIGHT: Partial<Record<BoardCanvasItemKind, number>> = { column: 170, table: 220, document: 190, image: 200, video: 200, map: 220, drawing: 240, todo_list: 150 };
@@ -246,6 +255,52 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
 
   // Panels & Modals
   const [presentationMode, setPresentationMode] = useState(false);
+  const [aiAssistOpen, setAiAssistOpen] = useState(false);
+  const [snapToGrid, setSnapToGrid] = useState(true);
+  const [snapToObjects, setSnapToObjects] = useState(true);
+  const [saveStatus, setSaveStatus] = useState<BoardSaveStatus>('idle');
+  const [pendingOps, setPendingOps] = useState(0);
+  const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({ width: 1200, height: 760 });
+  const clipboardRef = useRef<BoardCanvasItem[]>([]);
+  const pinchRef = useRef<{ dist: number; zoom: number } | null>(null);
+  const nudgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const autosaveExecutorsRef = useRef({
+    onUpdateItem,
+    onBatchUpdateItems,
+    onDeleteItem,
+    onUpdateBoardMeta
+  });
+  autosaveExecutorsRef.current = { onUpdateItem, onBatchUpdateItems, onDeleteItem, onUpdateBoardMeta };
+
+  const autosaveQueue = useMemo(
+    () => new BoardAutosaveQueue(preferenceScopeKey, workspace.board.id),
+    [preferenceScopeKey, workspace.board.id]
+  );
+
+  useEffect(() => {
+    const unsub = autosaveQueue.subscribe((nextStatus, count) => {
+      setSaveStatus(nextStatus);
+      setPendingOps(count);
+    });
+    if (autosaveQueue.getPendingCount() > 0) {
+      void autosaveQueue.flush(autosaveExecutorsRef.current);
+    }
+    const onOnline = () => void autosaveQueue.flush(autosaveExecutorsRef.current);
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (autosaveQueue.getPendingCount() > 0) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      unsub();
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+  }, [autosaveQueue]);
   const [unsortedOpen, setUnsortedOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -326,6 +381,47 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
     () => items.filter((i) => !i.inUnsorted && !i.parentColumnId),
     [items]
   );
+
+  useEffect(() => {
+    const el = canvasWrapRef.current;
+    if (!el) return;
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setCanvasSize({ width: Math.round(rect.width), height: Math.round(rect.height) });
+      }
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const spatialIndex = useMemo(() => new BoardSpatialIndex(canvasItems), [canvasItems]);
+  const worldRect = useMemo(
+    () => computeVisibleWorldRect(viewport, canvasSize, 320),
+    [viewport, canvasSize]
+  );
+  const pinnedVisibleIds = useMemo(() => {
+    const set = new Set<string>(selectedIds);
+    if (dragState) for (const id of dragState.ids) set.add(id);
+    if (resizeState) set.add(resizeState.id);
+    if (connectFromId) set.add(connectFromId);
+    return set;
+  }, [selectedIds, dragState, resizeState, connectFromId]);
+
+  const visibleCanvasItems = useMemo(() => {
+    // Small boards render directly; large boards cull off-screen cards via the O(1)-cell spatial index.
+    if (canvasItems.length <= 60) return canvasItems;
+    return spatialIndex.query(worldRect, pinnedVisibleIds);
+  }, [canvasItems, spatialIndex, worldRect, pinnedVisibleIds]);
+
+  const visibleCanvasIds = useMemo(() => new Set(visibleCanvasItems.map((i) => i.id)), [visibleCanvasItems]);
+  const visibleConnectors = useMemo(
+    () => (connectors.length <= 60 ? connectors : cullVisibleConnectors(connectors, visibleCanvasIds, worldRect, selectedConnectorId)),
+    [connectors, visibleCanvasIds, worldRect, selectedConnectorId]
+  );
   const unsortedItems = useMemo(() => items.filter((i) => i.inUnsorted), [items]);
   const childrenByColumn = useMemo(() => {
     const map = new Map<string, BoardCanvasItem[]>();
@@ -385,16 +481,16 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
   const placeNow = useRef(placeFor);
   placeNow.current = placeFor;
 
-  const fitToContent = useCallback(() => {
+  const fitToItems = useCallback((subset: BoardCanvasItem[]) => {
     const rect = canvasWrapRef.current?.getBoundingClientRect();
-    if (!rect || canvasItems.length === 0) {
+    if (!rect || subset.length === 0) {
       setViewport({ x: 0, y: 0, zoom: 1 });
       return;
     }
-    const minX = Math.min(...canvasItems.map((i) => i.x));
-    const minY = Math.min(...canvasItems.map((i) => i.y));
-    const maxX = Math.max(...canvasItems.map((i) => i.x + i.width));
-    const maxY = Math.max(...canvasItems.map((i) => i.y + (i.height ?? 180)));
+    const minX = Math.min(...subset.map((i) => i.x));
+    const minY = Math.min(...subset.map((i) => i.y));
+    const maxX = Math.max(...subset.map((i) => i.x + i.width));
+    const maxY = Math.max(...subset.map((i) => i.y + (i.height ?? 180)));
     const contentW = Math.max(200, maxX - minX + 120);
     const contentH = Math.max(200, maxY - minY + 120);
     const z = Math.min(1.1, Math.max(0.25, Math.min(rect.width / contentW, rect.height / contentH)));
@@ -403,7 +499,10 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
       y: Math.round((rect.height - (maxY - minY) * z) / 2 - minY * z),
       zoom: Number(z.toFixed(2))
     });
-  }, [canvasItems]);
+  }, []);
+
+  const fitToContent = useCallback(() => fitToItems(canvasItems), [canvasItems, fitToItems]);
+  const fitToSelection = useCallback(() => fitToItems(selectedItems), [selectedItems, fitToItems]);
 
   const focusItem = useCallback(
     (target: BoardCanvasItem) => {
@@ -493,11 +592,11 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
         itemId,
         setTimeout(() => {
           payloadTimersRef.current.delete(itemId);
-          void onUpdateItem(workspace.board.id, itemId, { payload: patch });
+          autosaveQueue.enqueue({ kind: 'update_item', itemId, patch: { payload: patch } }, autosaveExecutorsRef.current);
         }, 350)
       );
     },
-    [onUpdateItem, workspace.board.id]
+    [autosaveQueue]
   );
 
   const handleDeleteSelected = useCallback(async () => {
@@ -517,9 +616,9 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
     );
     setSelectedIds([]);
     for (const id of toRemove) {
-      await onDeleteItem(workspace.board.id, id);
+      autosaveQueue.enqueue({ kind: 'delete_item', itemId: id }, autosaveExecutorsRef.current);
     }
-  }, [canEdit, items, onDeleteConnector, onDeleteItem, pushUndo, selectedConnectorId, selectedIds, workspace.board.id]);
+  }, [autosaveQueue, canEdit, items, onDeleteConnector, pushUndo, selectedConnectorId, selectedIds, workspace.board.id]);
 
   const handleDuplicateSelected = useCallback(async () => {
     if (!canEdit || selectedItems.length === 0) return;
@@ -544,49 +643,76 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
     setSelectedIds(createdIds);
   }, [canEdit, items, onCreateItem, pushUndo, selectedItems, workspace.board.id]);
 
+  const applySnapshotDiff = useCallback(
+    async (current: BoardCanvasItem[], target: BoardCanvasItem[]) => {
+      const diff = diffBoardSnapshots(current, target);
+      if (diff.toUpdate.length > 0) {
+        autosaveQueue.enqueue(
+          {
+            kind: 'batch_update',
+            updates: diff.toUpdate.map((i) => ({
+              id: i.id,
+              x: i.x,
+              y: i.y,
+              width: i.width,
+              height: i.height,
+              zIndex: i.zIndex,
+              locked: i.locked,
+              groupId: i.groupId,
+              parentColumnId: i.parentColumnId,
+              inUnsorted: i.inUnsorted
+            }))
+          },
+          autosaveExecutorsRef.current
+        );
+      }
+      for (const del of diff.toDelete) {
+        autosaveQueue.enqueue({ kind: 'delete_item', itemId: del.id }, autosaveExecutorsRef.current);
+      }
+      for (const rec of diff.toCreate) {
+        try {
+          const recreated = await onCreateItem(workspace.board.id, {
+            kind: rec.kind,
+            x: rec.x,
+            y: rec.y,
+            width: rec.width,
+            height: rec.height,
+            parentColumnId: rec.parentColumnId,
+            inUnsorted: rec.inUnsorted,
+            linkedBoardId: rec.linkedBoardId,
+            sourceTargetKind: rec.sourceTargetKind,
+            sourceTargetId: rec.sourceTargetId,
+            sourceProjectId: rec.sourceProjectId,
+            payload: rec.payload
+          });
+          setItems((prev) => prev.map((x) => (x.id === rec.id ? recreated : x)));
+        } catch {
+          /* ignore */
+        }
+      }
+    },
+    [autosaveQueue, onCreateItem, workspace.board.id]
+  );
+
   const handleUndo = useCallback(async () => {
     if (!canEdit || undoStack.length === 0) return;
     const prevSnapshot = undoStack[undoStack.length - 1]!;
-    setRedoStack((r) => [...r, items]);
+    const current = items;
+    setRedoStack((r) => [...r, current]);
     setUndoStack((u) => u.slice(0, -1));
     setItems(prevSnapshot);
-    await onBatchUpdateItems(
-      workspace.board.id,
-      prevSnapshot.map((i) => ({
-        id: i.id,
-        x: i.x,
-        y: i.y,
-        width: i.width,
-        height: i.height,
-        zIndex: i.zIndex,
-        locked: i.locked,
-        parentColumnId: i.parentColumnId,
-        inUnsorted: i.inUnsorted
-      }))
-    ).catch(() => undefined);
-  }, [canEdit, items, onBatchUpdateItems, undoStack, workspace.board.id]);
+    await applySnapshotDiff(current, prevSnapshot);
+  }, [applySnapshotDiff, canEdit, items, undoStack]);
 
   const handleRedo = useCallback(async () => {
     if (!canEdit || redoStack.length === 0) return;
     const nextSnapshot = redoStack[redoStack.length - 1]!;
-    setUndoStack((u) => [...u, items]);
+    const current = items;
+    setUndoStack((u) => [...u, current]);
     setRedoStack((r) => r.slice(0, -1));
     setItems(nextSnapshot);
-    await onBatchUpdateItems(
-      workspace.board.id,
-      nextSnapshot.map((i) => ({
-        id: i.id,
-        x: i.x,
-        y: i.y,
-        width: i.width,
-        height: i.height,
-        zIndex: i.zIndex,
-        locked: i.locked,
-        parentColumnId: i.parentColumnId,
-        inUnsorted: i.inUnsorted
-      }))
-    ).catch(() => undefined);
-  }, [canEdit, items, onBatchUpdateItems, redoStack, workspace.board.id]);
+    await applySnapshotDiff(current, nextSnapshot);
+  }, [applySnapshotDiff, canEdit, items, redoStack]);
 
   // Keyboard shortcuts + Clipboard paste (URL -> Link, Image -> Image, Text -> Note)
   useEffect(() => {
@@ -609,13 +735,61 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         void handleRedo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        setSelectedConnectorId(null);
+        setSelectedIds(canvasItems.map((i) => i.id));
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && selectedItems.length > 0) {
+        clipboardRef.current = selectedItems.map((i) => ({ ...i, payload: { ...i.payload } }));
+        showToast(`Copied ${selectedItems.length} ${selectedItems.length === 1 ? 'item' : 'items'}`);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'x' && canEdit && selectedItems.length > 0) {
+        e.preventDefault();
+        clipboardRef.current = selectedItems.map((i) => ({ ...i, payload: { ...i.payload } }));
+        void handleDeleteSelected();
+        showToast(`Cut ${selectedItems.length} ${selectedItems.length === 1 ? 'item' : 'items'}`);
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
         e.preventDefault();
         void handleDuplicateSelected();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'g' && canEdit && selectedItems.length > 1) {
+        e.preventDefault();
+        const isGrouped = selectedItems.every((i) => i.groupId && i.groupId === selectedItems[0]!.groupId);
+        const nextGroupId = isGrouped || e.shiftKey ? null : crypto.randomUUID();
+        pushUndo(items);
+        setItems((prev) => prev.map((i) => (selectedIds.includes(i.id) ? { ...i, groupId: nextGroupId } : i)));
+        autosaveQueue.enqueue(
+          { kind: 'batch_update', updates: selectedIds.map((id) => ({ id, groupId: nextGroupId })) },
+          autosaveExecutorsRef.current
+        );
+      } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && canEdit && selectedItems.length > 0) {
+        e.preventDefault();
+        const step = e.shiftKey ? 32 : 8;
+        const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
+        const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
+        const movable = selectedItems.filter((i) => !i.locked);
+        if (movable.length === 0) return;
+        const movableIds = new Set(movable.map((i) => i.id));
+        if (!nudgeTimerRef.current) pushUndo(items);
+        const updates: Array<{ id: string; x: number; y: number }> = [];
+        setItems((prev) =>
+          prev.map((i) => {
+            if (!movableIds.has(i.id)) return i;
+            const nx = i.x + dx;
+            const ny = i.y + dy;
+            updates.push({ id: i.id, x: nx, y: ny });
+            return { ...i, x: nx, y: ny };
+          })
+        );
+        if (nudgeTimerRef.current) clearTimeout(nudgeTimerRef.current);
+        nudgeTimerRef.current = setTimeout(() => {
+          nudgeTimerRef.current = null;
+          if (updates.length > 0) {
+            autosaveQueue.enqueue({ kind: 'batch_update', updates }, autosaveExecutorsRef.current);
+          }
+        }, 250);
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         if (selectedIds.length > 0 || selectedConnectorId) {
           e.preventDefault();
-          void handleDeleteSelected();
+          setConfirmRemoveSelection(true);
         }
       }
     };
@@ -640,12 +814,45 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
         return;
       }
       const text = e.clipboardData?.getData('text/plain')?.trim();
-      if (!text) return;
+      if (!text) {
+        if (clipboardRef.current.length > 0) {
+          e.preventDefault();
+          const copied = clipboardRef.current;
+          void (async () => {
+            pushUndo(items);
+            const createdIds: string[] = [];
+            for (const src of copied) {
+              const copy = await onCreateItem(workspace.board.id, {
+                kind: src.kind === 'nested_board' ? 'board_shortcut' : src.kind,
+                x: src.x + 32,
+                y: src.y + 32,
+                width: src.width,
+                height: src.height,
+                linkedBoardId: src.linkedBoardId,
+                sourceTargetKind: src.sourceTargetKind,
+                sourceTargetId: src.sourceTargetId,
+                sourceProjectId: src.sourceProjectId,
+                payload: { ...src.payload }
+              });
+              setItems((prev) => [...prev, copy]);
+              createdIds.push(copy.id);
+            }
+            setSelectedIds(createdIds);
+          })();
+        }
+        return;
+      }
       if (/^https?:\/\/\S+$/i.test(text)) {
         e.preventDefault();
         const at = placeNow.current('link');
         void spawnItem('link', at.x, at.y, {
           payload: { url: text, title: text }
+        });
+      } else {
+        e.preventDefault();
+        const at = placeNow.current('note');
+        void spawnItem('note', at.x, at.y, {
+          payload: { title: '', content: text }
         });
       }
     };
@@ -685,7 +892,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
         const dx = (e.clientX - dragState.startClientX) / viewport.zoom;
         const dy = (e.clientY - dragState.startClientY) / viewport.zoom;
         const draggedSet = new Set(dragState.ids);
-        const otherItems = canvasItems.filter((i) => !draggedSet.has(i.id));
+        const otherItems = visibleCanvasItems.filter((i) => !draggedSet.has(i.id));
         let guideX: number | null = null;
         let guideY: number | null = null;
 
@@ -693,20 +900,20 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           prev.map((item) => {
             const orig = dragState.origins[item.id];
             if (!orig) return item;
-            let nx = Math.round((orig.x + dx) / 8) * 8;
-            let ny = Math.round((orig.y + dy) / 8) * 8;
+            const rawX = orig.x + dx;
+            const rawY = orig.y + dy;
             if (dragState.ids.length === 1) {
-              for (const other of otherItems) {
-                if (Math.abs(other.x - nx) < 10) {
-                  nx = other.x;
-                  guideX = other.x;
-                }
-                if (Math.abs(other.y - ny) < 10) {
-                  ny = other.y;
-                  guideY = other.y;
-                }
-              }
+              const snapped = computeSmartSnap(
+                { x: rawX, y: rawY, width: item.width, height: item.height ?? 140 },
+                otherItems,
+                { snapToGrid, snapToObjects }
+              );
+              guideX = snapped.guideX;
+              guideY = snapped.guideY;
+              return { ...item, x: snapped.x, y: snapped.y };
             }
+            const nx = snapToGrid ? Math.round(rawX / 8) * 8 : Math.round(rawX);
+            const ny = snapToGrid ? Math.round(rawY / 8) * 8 : Math.round(rawY);
             return { ...item, x: nx, y: ny };
           })
         );
@@ -716,8 +923,13 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
       if (resizeState) {
         const dx = (e.clientX - resizeState.startClientX) / viewport.zoom;
         const dy = (e.clientY - resizeState.startClientY) / viewport.zoom;
-        const nw = Math.max(140, Math.round(resizeState.origW + dx));
-        const nh = Math.max(70, Math.round(resizeState.origH + dy));
+        const target = itemById.get(resizeState.id);
+        const nw = Math.min(1600, Math.max(140, Math.round(resizeState.origW + dx)));
+        let nh = Math.min(1600, Math.max(48, Math.round(resizeState.origH + dy)));
+        // Preserve aspect ratio by default when resizing images (hold Shift to free-resize)
+        if (target?.kind === 'image' && !e.shiftKey && resizeState.origW > 0 && resizeState.origH > 0) {
+          nh = Math.min(1600, Math.max(60, Math.round((nw * resizeState.origH) / resizeState.origW)));
+        }
         setItems((prev) =>
           prev.map((i) => (i.id === resizeState.id ? { ...i, width: nw, height: nh } : i))
         );
@@ -737,7 +949,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           .filter((i): i is BoardCanvasItem => Boolean(i))
           .map((i) => ({ id: i.id, x: i.x, y: i.y }));
         if (movedUpdates.length > 0) {
-          void onBatchUpdateItems(workspace.board.id, movedUpdates);
+          autosaveQueue.enqueue({ kind: 'batch_update', updates: movedUpdates }, autosaveExecutorsRef.current);
         }
         setDragState(null);
         setSnapLines({ x: null, y: null });
@@ -745,10 +957,10 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
       if (resizeState) {
         const resized = itemById.get(resizeState.id);
         if (resized) {
-          void onUpdateItem(workspace.board.id, resized.id, {
-            width: resized.width,
-            height: resized.height
-          });
+          autosaveQueue.enqueue(
+            { kind: 'update_item', itemId: resized.id, patch: { width: resized.width, height: resized.height } },
+            autosaveExecutorsRef.current
+          );
         }
         setResizeState(null);
       }
@@ -976,6 +1188,8 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
     { id: 'export', label: 'Save a copy or print…', group: 'show', testId: 'board-export-btn', onSelect: () => setExportOpen(true) },
     ...(canEdit ? [
       { id: 'template', label: 'Save as template…', group: 'show', onSelect: () => setTemplateSaveOpen(true) },
+      { id: 'snap-grid', label: snapToGrid ? '✓ Snap to grid' : 'Snap to grid', group: 'snap', heading: 'Alignment', current: snapToGrid, onSelect: () => setSnapToGrid((v) => !v) },
+      { id: 'snap-objects', label: snapToObjects ? '✓ Smart guides' : 'Smart guides', group: 'snap', current: snapToObjects, onSelect: () => setSnapToObjects((v) => !v) },
       ...([['dots', 'Dots'], ['grid', 'Grid'], ['plain', 'Plain']] as Array<[BoardBackgroundStyle, string]>).map(([id, label], index) => (
         { id, label, group: 'background', heading: index ? undefined : 'Background', current: workspace.board.backgroundStyle === id, onSelect: () => setBackground(id) }))
     ] : [])
@@ -1001,8 +1215,10 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
     void onUpdateItem(workspace.board.id, id, { locked });
   };
   const oneMenu: MenuItem[] = one ? [
-    { id: 'front', label: 'Bring to the front', onSelect: () => void handleLayerChange('front') },
-    { id: 'back', label: 'Send to the back', onSelect: () => void handleLayerChange('back') },
+    { id: 'front', label: 'Bring to front', onSelect: () => void handleLayerChange('front') },
+    { id: 'forward', label: 'Bring forward', onSelect: () => void handleLayerChange('forward') },
+    { id: 'backward', label: 'Send backward', onSelect: () => void handleLayerChange('backward') },
+    { id: 'back', label: 'Send to back', onSelect: () => void handleLayerChange('back') },
     { id: 'lock', label: one.locked ? 'Unlock' : 'Lock in place', onSelect: () => setLocked(one.id, !one.locked) },
     ...(['note', 'text', 'document'].includes(one.kind) ? [{ id: 'synced', label: 'Show in a second place', note: 'A change in one changes both', group: 'move', onSelect: () => copyInSecondPlace(one) }] : []),
     { id: 'aside', label: 'Set aside', note: 'Off the Board, kept for later', group: 'move', onSelect: () => setAside(one.id) },
@@ -1212,7 +1428,28 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           <div
             role="presentation"
             title="Drag to resize"
-            onPointerDown={(e) => {
+            onTouchStart={(e) => {
+            if (e.touches.length === 2) {
+              const t0 = e.touches[0]!;
+              const t1 = e.touches[1]!;
+              pinchRef.current = { dist: Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY), zoom: viewport.zoom };
+            }
+          }}
+          onTouchMove={(e) => {
+            if (e.touches.length === 2 && pinchRef.current) {
+              const t0 = e.touches[0]!;
+              const t1 = e.touches[1]!;
+              const nextDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+              if (pinchRef.current.dist > 0) {
+                const nextZoom = Math.min(2.5, Math.max(0.25, Number(((pinchRef.current.zoom * nextDist) / pinchRef.current.dist).toFixed(2))));
+                setViewport((v) => ({ ...v, zoom: nextZoom }));
+              }
+            }
+          }}
+          onTouchEnd={() => {
+            pinchRef.current = null;
+          }}
+          onPointerDown={(e) => {
               e.stopPropagation();
               pushUndo(items);
               setResizeState({
@@ -1254,11 +1491,6 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
         ) : (
           <Button variant="ghost" onClick={onBackToBoardsHome} data-testid="board-back-home" aria-label="Back to Boards" title="Back to Boards"><ArrowLeft size={14} /><span className="cw-board-wide">Boards</span></Button>
         )}
-        {workspace.breadcrumbs.length > 1 ? (
-          <nav aria-label="Boards around this one" className="cw-board-wide">
-            {workspace.breadcrumbs.slice(0, -1).map((bc) => <React.Fragment key={bc.id}><AntButton type="text" size="small" onClick={() => onOpenBoard(bc.id)}>{bc.name}</AntButton><span aria-hidden="true">/</span></React.Fragment>)}
-          </nav>
-        ) : null}
         <Input
           type="text"
           aria-label="Board name"
@@ -1269,11 +1501,32 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           onChange={(e) => setBoardName(e.target.value)}
           onBlur={() => {
             if (canEdit && boardName.trim() && boardName.trim() !== workspace.board.name) {
-              void onUpdateBoardMeta(workspace.board.id, { name: boardName.trim() });
+              autosaveQueue.enqueue({ kind: 'update_meta', patch: { name: boardName.trim() } }, autosaveExecutorsRef.current);
             }
           }}
           variant="borderless"
         />
+        {!presentationMode && formatBoardSaveStatus(saveStatus) ? (
+          saveStatus === 'failed' ? (
+            <AntButton
+              type="text"
+              size="small"
+              danger
+              data-testid="board-autosave-status"
+              onClick={() => void autosaveQueue.flush(autosaveExecutorsRef.current)}
+            >
+              {formatBoardSaveStatus(saveStatus)}
+            </AntButton>
+          ) : (
+            <span
+              data-testid="board-autosave-status"
+              data-pending-ops={pendingOps}
+              style={{ fontSize: 12, color: saveStatus === 'offline_saved' ? 'var(--cw-warning-text)' : 'var(--cw-text-tertiary)', whiteSpace: 'nowrap', flexShrink: 0 }}
+            >
+              {formatBoardSaveStatus(saveStatus)}
+            </span>
+          )
+        ) : null}
         {finding && !presentationMode ? (
           <Input
             type="search"
@@ -1297,6 +1550,9 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
               <>
                 <Button variant="ghost" disabled={undoStack.length === 0} onClick={() => void handleUndo()} title="Undo (Ctrl+Z)" aria-label="Undo"><UndoOutlined /></Button>
                 <Button variant="ghost" disabled={redoStack.length === 0} onClick={() => void handleRedo()} title="Redo (Ctrl+Y)" aria-label="Redo"><RedoOutlined /></Button>
+                <Button variant="ghost" data-testid="board-ai-assist-btn" aria-pressed={aiAssistOpen} title="Board AI Assist (preview before adding)" onClick={() => { setUnsortedOpen(false); setCommentsOpen(false); setAiAssistOpen((v) => !v); }}>
+                  <Sparkle size={14} /> <span className="cw-board-wide">AI Assist</span>
+                </Button>
               </>
             ) : null}
             <Button variant="secondary" onClick={() => setShareOpen(true)} data-testid="board-share-btn">{workspace.board.sharingMode === 'shared' ? 'Shared' : 'Share'}</Button>
@@ -1343,6 +1599,27 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
             } else {
               setViewport((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
             }
+          }}
+          onTouchStart={(e) => {
+            if (e.touches.length === 2) {
+              const t0 = e.touches[0]!;
+              const t1 = e.touches[1]!;
+              pinchRef.current = { dist: Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY), zoom: viewport.zoom };
+            }
+          }}
+          onTouchMove={(e) => {
+            if (e.touches.length === 2 && pinchRef.current) {
+              const t0 = e.touches[0]!;
+              const t1 = e.touches[1]!;
+              const nextDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+              if (pinchRef.current.dist > 0) {
+                const nextZoom = Math.min(2.5, Math.max(0.25, Number(((pinchRef.current.zoom * nextDist) / pinchRef.current.dist).toFixed(2))));
+                setViewport((v) => ({ ...v, zoom: nextZoom }));
+              }
+            }
+          }}
+          onTouchEnd={() => {
+            pinchRef.current = null;
           }}
           onPointerDown={(e) => {
             setContextMenu(null);
@@ -1471,7 +1748,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                   <path d="M0,0 L0,6 L9,3 z" fill="currentColor" />
                 </marker>
               </defs>
-              {connectors.map((c) => {
+              {visibleConnectors.map((c) => {
                 const src = c.sourceItemId ? itemById.get(c.sourceItemId) : null;
                 const dst = c.targetItemId ? itemById.get(c.targetItemId) : null;
                 const p1 = src ? getCardCenter(src) : { x: c.x1, y: c.y1 };
@@ -1538,8 +1815,8 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
               />
             ) : null}
 
-            {/* Freeform Canvas Cards */}
-            {canvasItems.map((item) => renderCardFrame(item, false))}
+            {/* Freeform Canvas Cards (viewport-culled via BoardSpatialIndex for large boards) */}
+            {visibleCanvasItems.map((item) => renderCardFrame(item, false))}
           </div>
 
           {/* Subtle Canvas Hint when completely empty */}
@@ -1596,12 +1873,15 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 <>
                   <span className="cw-board-count">{selectedItems.length} chosen</span>
                   <PopoverMenu triggerLabel="Line up" align="start" ariaLabel="Line up" items={[
-                    { id: 'left', label: 'Along the left', onSelect: () => void applyAlignment('left') },
-                    { id: 'center', label: 'On one middle line', onSelect: () => void applyAlignment('center') },
-                    { id: 'top', label: 'Along the top', onSelect: () => void applyAlignment('top') },
+                    { id: 'left', label: 'Align left', onSelect: () => void applyAlignment('left') },
+                    { id: 'center', label: 'Align centre', onSelect: () => void applyAlignment('center') },
+                    { id: 'right', label: 'Align right', onSelect: () => void applyAlignment('right') },
+                    { id: 'top', label: 'Align top', group: 'v', onSelect: () => void applyAlignment('top') },
+                    { id: 'middle', label: 'Align middle', group: 'v', onSelect: () => void applyAlignment('middle') },
+                    { id: 'bottom', label: 'Align bottom', group: 'v', onSelect: () => void applyAlignment('bottom') },
                     ...(selectedItems.length >= 3 ? [
-                      { id: 'across', label: 'Same space across', group: 'space', onSelect: () => void applyDistribution('horizontal') },
-                      { id: 'down', label: 'Same space down', group: 'space', onSelect: () => void applyDistribution('vertical') }
+                      { id: 'across', label: 'Distribute horizontally', group: 'space', onSelect: () => void applyDistribution('horizontal') },
+                      { id: 'down', label: 'Distribute vertically', group: 'space', onSelect: () => void applyDistribution('vertical') }
                     ] : [])
                   ]} />
                   <Button variant="ghost" onClick={toggleGroup}>{grouped ? 'Ungroup' : 'Group'}</Button>
@@ -1618,6 +1898,9 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
             <AntButton type="text" size="small" aria-label="Reset zoom to 100%" title="Back to 100%" onClick={() => setViewport((v) => ({ ...v, zoom: 1 }))} style={{ minWidth: 46 }}>{Math.round(viewport.zoom * 100)}%</AntButton>
             <AntButton type="text" size="small" aria-label="Zoom in" onClick={() => setViewport((v) => ({ ...v, zoom: Math.min(2.5, Number((v.zoom + 0.15).toFixed(2))) }))}>+</AntButton>
             <AntButton type="text" size="small" title="Show everything" onClick={fitToContent}>Fit</AntButton>
+            {selectedItems.length > 0 ? (
+              <AntButton type="text" size="small" data-testid="board-fit-selection" title="Fit selected content" onClick={fitToSelection}>Fit selection</AntButton>
+            ) : null}
           </div>
 
           {/* Toast feedback */}
@@ -1642,6 +1925,29 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
             </div>
           ) : null}
         </div>
+
+        {/* Collapsible AI Assist Drawer (Preview & Explicit Approval) */}
+        {!presentationMode && aiAssistOpen ? (
+          <BoardAiAssistPanel
+            boardName={boardName}
+            selectedItems={selectedItems}
+            allItems={canvasItems}
+            canEdit={canEdit}
+            onClose={() => setAiAssistOpen(false)}
+            onCreateProposedTask={onConvertTodoToTask}
+            onApplyCards={async (cards: BoardAiProposedCard[]) => {
+              const placed: Box[] = [];
+              for (const card of cards) {
+                const at = placeFor(card.kind, placed, card.width);
+                placed.push(at);
+                await spawnItem(card.kind, at.x, at.y, {
+                  width: card.width,
+                  payload: card.payload
+                });
+              }
+            }}
+          />
+        ) : null}
 
         {/* Collapsible Unsorted Drawer */}
         {!presentationMode && unsortedOpen ? (
