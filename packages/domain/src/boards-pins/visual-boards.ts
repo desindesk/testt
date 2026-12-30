@@ -25,7 +25,9 @@ export const BOARD_CANVAS_ITEM_KINDS = [
   'map',
   'comment_pin',
   'cwos_record',
-  'divider'
+  'divider',
+  'material_card',
+  'furniture_card'
 ] as const;
 
 export type BoardCanvasItemKind = (typeof BOARD_CANVAS_ITEM_KINDS)[number];
@@ -414,6 +416,38 @@ export function hexToRgbString(hex: string): string {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
+/** Naive sRGB-to-CMYK conversion (assumed sRGB profile; not ICC print-calibrated). */
+export function hexToCmykString(hex: string): string {
+  const norm = normalizeHexColor(hex).slice(1);
+  const r = parseInt(norm.slice(0, 2), 16) / 255;
+  const g = parseInt(norm.slice(2, 4), 16) / 255;
+  const b = parseInt(norm.slice(4, 6), 16) / 255;
+  const k = 1 - Math.max(r, g, b);
+  if (k >= 0.999) return 'cmyk(0%, 0%, 0%, 100%)';
+  const c = Math.round(((1 - r - k) / (1 - k)) * 100);
+  const m = Math.round(((1 - g - k) / (1 - k)) * 100);
+  const y = Math.round(((1 - b - k) / (1 - k)) * 100);
+  return `cmyk(${c}%, ${m}%, ${y}%, ${Math.round(k * 100)}%)`;
+}
+
+export function exportBoardCutSheetCsv(boardName: string, items: readonly BoardCanvasItem[]): string {
+  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const header = ['Board', 'Kind', 'Name', 'Supplier / Brand', 'Reference / Dimensions / Hex', 'Source URL', 'Notes'].map(esc).join(',');
+  const rows = items.map((item) => {
+    const p = item.payload ?? {};
+    return [
+      boardName,
+      item.kind,
+      p.name || p.caption || item.kind,
+      p.manufacturer || p.brand || 'Missing',
+      p.productRef || p.dimensions || p.hex || 'Missing',
+      p.sourceUrl || 'Not recorded',
+      p.notes || p.description || ''
+    ].map(esc).join(',');
+  });
+  return [header, ...rows].join('\r\n');
+}
+
 // ===== Nested Board Cycle Guard =====
 
 export function wouldCreateBoardCycle(
@@ -621,6 +655,65 @@ export const BUILT_IN_BOARD_TEMPLATES: readonly BoardTemplateDefinition[] = [
       { key: 'sw3', kind: 'swatch', x: 520, y: 60, width: 200, payload: { hex: '#3D5245', name: 'Muted Sage Linen', description: 'Upholstery accent' } },
       { kind: 'note', x: 60, y: 260, width: 320, payload: { title: 'Atmosphere & Lighting', content: 'Warm 2700K indirect coves balanced with diffused northern daylight.' } },
       { kind: 'sticky_note', x: 420, y: 260, width: 240, payload: { text: 'Request fabric samples from supplier by Thursday.', color: '#FCE8F3' } }
+    ]
+  },
+  {
+    id: 'tpl-materials-finishes',
+    name: 'Materials & Finishes',
+    category: 'Interiors',
+    description: 'Curated material cards, furniture specs, colour swatches, and finish notes.',
+    icon: 'swatch',
+    items: [
+      { key: 'mat-1', kind: 'material_card', x: 60, y: 60, width: 280, payload: { name: 'Honed Travertine', manufacturer: 'Carrara Stone Works', productRef: 'TRV-402 Matte', notes: 'Primary lobby floor & hearth surround.' } },
+      { key: 'mat-2', kind: 'material_card', x: 370, y: 60, width: 280, payload: { name: 'Brushed White Oak', manufacturer: 'Nordic Timber Mill', productRef: 'OAK-118 Natural Oil', notes: 'Millwork, acoustic wall slats & joinery.' } },
+      { key: 'furn-1', kind: 'furniture_card', x: 680, y: 60, width: 280, payload: { name: 'Low Lounge Armchair', brand: 'Atelier Forma', dimensions: '780 × 820 × 710 mm', notes: 'Upholstered in warm oatmeal bouclé.' } },
+      { kind: 'swatch', x: 60, y: 360, width: 200, payload: { hex: '#DFD7CC', name: 'Warm Travertine', description: 'Base neutral' } },
+      { kind: 'swatch', x: 290, y: 360, width: 200, payload: { hex: '#A58463', name: 'Natural White Oak', description: 'Timber warmth' } },
+      { kind: 'swatch', x: 520, y: 360, width: 200, payload: { hex: '#2B353B', name: 'Darkened Steel', description: 'Hardware accent' } }
+    ]
+  },
+  {
+    id: 'tpl-concept-options',
+    name: 'Concept Options',
+    category: 'Architecture',
+    description: 'Compare Option A, Option B, and decision criteria side by side.',
+    icon: 'architecture',
+    items: [
+      { key: 'opt-a', kind: 'column', x: 60, y: 60, width: 320, payload: { title: 'Option A — Courtyard Pavilion', color: '#F3F2FC', collapsed: false } },
+      { kind: 'note', x: 0, y: 0, width: 296, parentColumnKey: 'opt-a', payload: { title: 'Spatial Strategy', content: 'Single-level timber pavilion wrapped around a sheltered planted courtyard.' } },
+      { key: 'opt-b', kind: 'column', x: 420, y: 60, width: 320, payload: { title: 'Option B — Stepped Terrace', color: '#EDF8F2', collapsed: false } },
+      { kind: 'note', x: 0, y: 0, width: 296, parentColumnKey: 'opt-b', payload: { title: 'Spatial Strategy', content: 'Split-level stone plinth maximizing coastal views and natural cross-ventilation.' } },
+      { key: 'opt-crit', kind: 'todo_list', x: 780, y: 60, width: 320, payload: { title: 'Evaluation Criteria', items: [{ id: '1', text: 'Daylight & shading performance', done: false }, { id: '2', text: 'Structural span efficiency', done: false }, { id: '3', text: 'Client budget alignment', done: false }] } }
+    ],
+    connectors: [{ sourceKey: 'opt-a', targetKey: 'opt-b', label: 'compare', strokeColor: '#5046C8', curveType: 'curved' }]
+  },
+  {
+    id: 'tpl-design-review',
+    name: 'Design Review',
+    category: 'Strategy',
+    description: 'Structured critique columns for Approved, Needs Revision, and Action Items.',
+    icon: 'document',
+    items: [
+      { key: 'rev-ok', kind: 'column', x: 60, y: 60, width: 320, payload: { title: 'Approved Direction', color: '#EDF8F2', collapsed: false } },
+      { kind: 'note', x: 0, y: 0, width: 296, parentColumnKey: 'rev-ok', payload: { title: 'Signed Off', content: 'Entry sequence, lobby stone palette, and south elevation proportions.' } },
+      { key: 'rev-fix', kind: 'column', x: 420, y: 60, width: 320, payload: { title: 'Needs Refinement', color: '#FFF4C4', collapsed: false } },
+      { kind: 'sticky_note', x: 0, y: 0, width: 296, parentColumnKey: 'rev-fix', payload: { text: 'Revisit staircase handrail detail for cleaner shadow reveal.', color: '#FFF4C4' } },
+      { kind: 'todo_list', x: 780, y: 60, width: 320, payload: { title: 'Review Follow-ups', items: [{ id: '1', text: 'Update facade render with bronze mullions', done: false }, { id: '2', text: 'Confirm acoustic panel spec', done: false }] } }
+    ]
+  },
+  {
+    id: 'tpl-client-presentation',
+    name: 'Client Presentation',
+    category: 'Strategy',
+    description: 'Ordered presentation frames ready for full-screen walkthrough.',
+    icon: 'palette',
+    items: [
+      { key: 'fr-1', kind: 'column', x: 60, y: 60, width: 340, payload: { title: '01 — Project Vision', color: '#F7F8FA', collapsed: false } },
+      { kind: 'note', x: 0, y: 0, width: 316, parentColumnKey: 'fr-1', payload: { title: 'Design Narrative', content: 'Calm natural materials, generous daylight, and timeless studio craftsmanship.' } },
+      { key: 'fr-2', kind: 'column', x: 440, y: 60, width: 340, payload: { title: '02 — Key Materials', color: '#F7F8FA', collapsed: false } },
+      { kind: 'material_card', x: 0, y: 0, width: 316, parentColumnKey: 'fr-2', payload: { name: 'Limewash Plaster', manufacturer: 'Mineral Finishes Co.', productRef: 'LM-04 Bone', notes: 'Soft matte texture across primary living walls.' } },
+      { key: 'fr-3', kind: 'column', x: 820, y: 60, width: 340, payload: { title: '03 — Next Steps', color: '#F7F8FA', collapsed: false } },
+      { kind: 'todo_list', x: 0, y: 0, width: 316, parentColumnKey: 'fr-3', payload: { title: 'Client Approvals', items: [{ id: '1', text: 'Sign off material palette', done: false }, { id: '2', text: 'Approve schematic layout', done: false }] } }
     ]
   },
   {

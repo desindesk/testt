@@ -113,7 +113,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'manage_sources',
     category: 'Projects and files',
     title: 'Disconnect, reconnect or forget a folder',
-    summary: 'In Files, Documents, Library or My Work open the three dots and choose Manage Sources. Disconnect hides the files of a folder and keeps what was written about them. Reconnect brings back the same folder, and asks for it only when it is no longer there. Delete its details makes the app forget the folder for everyone, with descriptions, Stages and Progress. Your real files are never touched.',
+    summary: 'In Files, Documents, Library or My Work open the three dots and choose Manage Storage. Disconnect hides the files of a folder and keeps what was written about them. Reconnect brings back the same folder, and asks for it only when it is no longer there. Delete its details makes the app forget the folder for everyone, with descriptions, Stages and Progress. Your real files are never touched.',
     pages: ['work_space', 'documents', 'library']
   },
   {
@@ -302,7 +302,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'windows_access',
     category: 'Projects and files',
     title: 'The same access in Windows Explorer',
-    summary: 'First set the Windows account of each person in People, Manage Members. Then open Manage Sources in the Project, in the desktop app on Windows, and turn on Same access in Windows for the folder. Windows then lets each person do there what the app lets them do, also outside the app. Edit includes deleting, because Windows does not tell the two apart. Keep the app open on that computer, so changes arrive. Turning it off brings back the permissions from before.',
+    summary: 'First set the Windows account of each person in People, Manage Members. Then open Manage Storage in the Project, in the desktop app on Windows, and turn on Same access in Windows for the folder. Windows then lets each person do there what the app lets them do, also outside the app. Edit includes deleting, because Windows does not tell the two apart. Keep the app open on that computer, so changes arrive. Turning it off brings back the permissions from before.',
     pages: ['work_space', 'people'],
     targetRoute: { view: 'people' },
     targetLabel: 'Open People'
@@ -481,7 +481,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     pages: ['projects'],
     category: 'Projects and files',
     title: 'Group Projects in Sections',
-    summary: 'On Projects, choose Add Section beside New Project. Then drag a Project onto the Section, or right-click it and choose Move. Only people who can manage Sections see this button.',
+    summary: 'On Projects, choose New Group beside New Project. Then drag a Project onto the Section, or right-click it and choose Move. Only people who can manage Sections see this button.',
     roles: ['owner', 'admin']
   },
   {

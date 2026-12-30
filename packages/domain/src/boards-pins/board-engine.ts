@@ -258,3 +258,134 @@ export function diffBoardSnapshots(
 
   return { toCreate, toDelete, toUpdate };
 }
+
+// ============================================================================
+// Smart Arrangement & Composition Engine (Phase 10)
+// ============================================================================
+
+export interface ArrangedItemUpdate {
+  id: string;
+  x: number;
+  y: number;
+  width?: number;
+  height?: number | null;
+}
+
+/** Arranges selected items into a single horizontal row sorted left-to-right. */
+export function arrangeItemsInRow(items: readonly BoardCanvasItem[], gap = 24): ArrangedItemUpdate[] {
+  if (items.length < 2) return [];
+  const sorted = [...items].sort((a, b) => a.x - b.x || a.y - b.y);
+  const startY = Math.round(sorted.reduce((sum, i) => sum + i.y, 0) / sorted.length);
+  let cursorX = sorted[0]!.x;
+  return sorted.map((item) => {
+    const res = { id: item.id, x: Math.round(cursorX), y: startY };
+    cursorX += item.width + gap;
+    return res;
+  });
+}
+
+/** Arranges selected items into a single vertical column sorted top-to-bottom. */
+export function arrangeItemsInColumn(items: readonly BoardCanvasItem[], gap = 20): ArrangedItemUpdate[] {
+  if (items.length < 2) return [];
+  const sorted = [...items].sort((a, b) => a.y - b.y || a.x - b.x);
+  const startX = Math.round(sorted.reduce((sum, i) => sum + i.x, 0) / sorted.length);
+  let cursorY = sorted[0]!.y;
+  return sorted.map((item) => {
+    const h = item.height ?? DEFAULT_ITEM_HEIGHT;
+    const res = { id: item.id, x: startX, y: Math.round(cursorY) };
+    cursorY += h + gap;
+    return res;
+  });
+}
+
+/** Arranges selected items into a tidy visual grid preserving reading order. */
+export function arrangeItemsInGrid(items: readonly BoardCanvasItem[], cols?: number, gap = 24): ArrangedItemUpdate[] {
+  if (items.length < 2) return [];
+  const sorted = [...items].sort((a, b) => a.y - b.y || a.x - b.x);
+  const numCols = Math.max(2, cols ?? Math.ceil(Math.sqrt(sorted.length)));
+  const originX = Math.min(...sorted.map((i) => i.x));
+  const originY = Math.min(...sorted.map((i) => i.y));
+  const colWidth = Math.max(...sorted.map((i) => i.width)) + gap;
+  const rowHeight = Math.max(...sorted.map((i) => i.height ?? DEFAULT_ITEM_HEIGHT)) + gap;
+  return sorted.map((item, idx) => {
+    const col = idx % numCols;
+    const row = Math.floor(idx / numCols);
+    return {
+      id: item.id,
+      x: Math.round(originX + col * colWidth),
+      y: Math.round(originY + row * rowHeight)
+    };
+  });
+}
+
+/** Equalises selected items to the median width (and uniform height for sized cards/images). */
+export function equaliseItemSizes(items: readonly BoardCanvasItem[]): ArrangedItemUpdate[] {
+  if (items.length < 2) return [];
+  const widths = [...items.map((i) => i.width)].sort((a, b) => a - b);
+  const targetWidth = widths[Math.floor(widths.length / 2)]!;
+  const heights = items.map((i) => i.height).filter((h): h is number => typeof h === 'number' && h > 0).sort((a, b) => a - b);
+  const targetHeight = heights.length > 0 ? heights[Math.floor(heights.length / 2)]! : null;
+  return items.map((item) => ({
+    id: item.id,
+    x: item.x,
+    y: item.y,
+    width: targetWidth,
+    ...(targetHeight !== null && item.height !== null ? { height: targetHeight } : {})
+  }));
+}
+
+/** Gently pushes overlapping selected items apart without scrambling their relative order. */
+export function removeItemOverlaps(items: readonly BoardCanvasItem[], gap = 20): ArrangedItemUpdate[] {
+  if (items.length < 2) return [];
+  const boxes = [...items]
+    .sort((a, b) => a.y - b.y || a.x - b.x)
+    .map((i) => ({ id: i.id, x: i.x, y: i.y, w: i.width, h: i.height ?? DEFAULT_ITEM_HEIGHT }));
+
+  for (let pass = 0; pass < 6; pass += 1) {
+    let moved = false;
+    for (let i = 0; i < boxes.length; i += 1) {
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const a = boxes[i]!;
+        const b = boxes[j]!;
+        const overlapX = Math.min(a.x + a.w + gap, b.x + b.w + gap) - Math.max(a.x, b.x);
+        const overlapY = Math.min(a.y + a.h + gap, b.y + b.h + gap) - Math.max(a.y, b.y);
+        if (overlapX > 0 && overlapY > 0) {
+          moved = true;
+          if (overlapX <= overlapY) {
+            b.x = Math.round(a.x + a.w + gap);
+          } else {
+            b.y = Math.round(a.y + a.h + gap);
+          }
+        }
+      }
+    }
+    if (!moved) break;
+  }
+
+  return boxes.map((b) => ({ id: b.id, x: b.x, y: b.y }));
+}
+
+/** PureRef-inspired: normalises widths of selected items to the median width while preserving aspect ratio. */
+export function normalizeItemWidths(items: readonly BoardCanvasItem[]): ArrangedItemUpdate[] {
+  if (items.length < 2) return [];
+  const widths = [...items.map((i) => i.width)].sort((a, b) => a - b);
+  const targetW = widths[Math.floor(widths.length / 2)]!;
+  return items.map((item) => {
+    const ratio = item.width > 0 ? targetW / item.width : 1;
+    const nextH = item.height != null ? Math.max(80, Math.round(item.height * ratio)) : item.height;
+    return { id: item.id, x: item.x, y: item.y, width: targetW, height: nextH };
+  });
+}
+
+/** PureRef-inspired: normalises heights of selected items to the median height while preserving aspect ratio. */
+export function normalizeItemHeights(items: readonly BoardCanvasItem[]): ArrangedItemUpdate[] {
+  if (items.length < 2) return [];
+  const heights = [...items.map((i) => i.height ?? DEFAULT_ITEM_HEIGHT)].sort((a, b) => a - b);
+  const targetH = heights[Math.floor(heights.length / 2)]!;
+  return items.map((item) => {
+    const curH = item.height ?? DEFAULT_ITEM_HEIGHT;
+    const ratio = curH > 0 ? targetH / curH : 1;
+    const nextW = Math.max(120, Math.round(item.width * ratio));
+    return { id: item.id, x: item.x, y: item.y, width: nextW, height: targetH };
+  });
+}

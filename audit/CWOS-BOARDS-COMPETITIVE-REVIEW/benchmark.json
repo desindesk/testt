@@ -1,0 +1,81 @@
+{
+  "hardware": {
+    "cpu": "AMD Ryzen 5 5500                               ",
+    "cores": 12,
+    "totalRamGb": 15.9,
+    "platform": "win32 10.0.26300",
+    "nodeVersion": "v26.13.1"
+  },
+  "results": [
+    {
+      "elements": 50,
+      "connectors": 9,
+      "renderedInViewport": 44,
+      "renderedConnectors": 9,
+      "cullRatioPct": 12,
+      "indexBuildMs": 0.17,
+      "cullPerFrameMs": 0.03,
+      "connCullMs": 0.193,
+      "snapPerFrameMs": 0.09,
+      "undoDiffMs": 0.27,
+      "diffUpdated": 1,
+      "heapMb": 13.3
+    },
+    {
+      "elements": 100,
+      "connectors": 19,
+      "renderedInViewport": 49,
+      "renderedConnectors": 13,
+      "cullRatioPct": 51,
+      "indexBuildMs": 0.11,
+      "cullPerFrameMs": 0.008,
+      "connCullMs": 0.024,
+      "snapPerFrameMs": 0.086,
+      "undoDiffMs": 0.08,
+      "diffUpdated": 1,
+      "heapMb": 12.1
+    },
+    {
+      "elements": 500,
+      "connectors": 99,
+      "renderedInViewport": 49,
+      "renderedConnectors": 11,
+      "cullRatioPct": 90.2,
+      "indexBuildMs": 0.54,
+      "cullPerFrameMs": 0.008,
+      "connCullMs": 0.073,
+      "snapPerFrameMs": 0.025,
+      "undoDiffMs": 0.19,
+      "diffUpdated": 1,
+      "heapMb": 12.2
+    },
+    {
+      "elements": 1000,
+      "connectors": 199,
+      "renderedInViewport": 49,
+      "renderedConnectors": 10,
+      "cullRatioPct": 95.1,
+      "indexBuildMs": 1.32,
+      "cullPerFrameMs": 0.01,
+      "connCullMs": 0.164,
+      "snapPerFrameMs": 0.031,
+      "undoDiffMs": 0.27,
+      "diffUpdated": 1,
+      "heapMb": 12.5
+    },
+    {
+      "elements": 5000,
+      "connectors": 999,
+      "renderedInViewport": 49,
+      "renderedConnectors": 10,
+      "cullRatioPct": 99,
+      "indexBuildMs": 4.48,
+      "cullPerFrameMs": 0.008,
+      "connCullMs": 0.252,
+      "snapPerFrameMs": 0.072,
+      "undoDiffMs": 5.1,
+      "diffUpdated": 1,
+      "heapMb": 14.4
+    }
+  ]
+}

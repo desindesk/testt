@@ -2537,18 +2537,33 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       setConsolidatedNotices(null);
       return;
     }
-    if (!isOffline) {
+    let lastIdsKey = '';
+    const pollNotifications = () => {
       void webApiClient
         .listConsolidatedNotifications()
         .then((res) => {
-          if (active) setConsolidatedNotices(res.notifications);
+          if (!active) return;
+          setConsolidatedNotices(res.notifications);
+          const nextIdsKey = res.notifications.slice(0, 10).map((n) => `${n.id}:${n.readAt ?? ''}`).join('|');
+          // When new notifications arrive, quietly refresh the active workspace so Tasks, Boards, Meetings & Schedule update without manual refresh.
+          if (lastIdsKey && nextIdsKey !== lastIdsKey) {
+            void syncWorkspaceState();
+          }
+          lastIdsKey = nextIdsKey;
         })
         .catch(() => {
-          if (active) setConsolidatedNotices(null);
+          // Keep last known notifications on transient poll failure
         });
-    }
-    return () => { active = false; };
-  }, [stage, membershipId, isOffline, notificationsOpen, role, bootstrap?.activeMembership?.authorizationEpoch]);
+    };
+    pollNotifications();
+    const timer = window.setInterval(pollNotifications, 3000);
+    window.addEventListener('focus', pollNotifications);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', pollNotifications);
+    };
+  }, [stage, membershipId, isOffline, notificationsOpen, role, bootstrap?.activeMembership?.authorizationEpoch, syncWorkspaceState]);
   useEffect(() => {
     if (notificationsOpen) panel.current?.querySelector('button')?.focus();
   }, [notificationsOpen]);
@@ -4587,7 +4602,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         });
         showToast(`Reminder set for ${formatDateTime(at)}`);
       }}
-      onViewAll={compact ? () => setRoute({ view: 'notifications' }) : undefined}
+      onViewAll={undefined}
     />
   );
 
@@ -5453,11 +5468,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 title: 'My Work',
                 about: 'my_work' as const,
                 switcher: myWorkSwitch('All'),
-                primaryAction: orgLifecycle !== 'restricted' ? (
-                  <Button variant="primary" data-testid="mywork-new-project" title="Create a Project in your storage" onClick={openNewProjectDialog}>
-                    + New Project
-                  </Button>
-                ) : null,
                 projects: (
                   <MyWorkProjects
                     projects={browserProjects}
@@ -5471,6 +5481,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     })}
                     onOpen={(projectId) => setRoute({ view: 'project', origin: 'projects', projectId, destination: 'work_space', dashboardOpen: false })}
                     onShowAll={() => setRoute({ view: 'projects_browser' })}
+                    onNewProject={orgLifecycle !== 'restricted' ? openNewProjectDialog : undefined}
+                    onNewGroup={orgLifecycle !== 'restricted' && (role === 'owner' || role === 'admin') ? () => setRoute({ view: 'projects_browser' }) : undefined}
                     onReload={() => void syncWorkspaceState()}
                   />
                 )
@@ -5896,7 +5908,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               // The open page listens to this command. Its key does the same.
               ...(route.dashboardOpen || route.destination === 'about' ? [{ id: 'customise', label: 'Customise layout', onSelect: () => { invokeWorkspaceShortcut('customiseLayout'); } }] : [])
             ]}
-            moreActions={proj.effectiveAccess === 'full' && !isOffline ? [{ id: 'export', label: 'Export Project Data', onSelect: () => setExportTarget({ scope: 'project', projectId: proj.id, label: proj.name }) }] : []}
+            moreActions={[]}
             onOpenDashboard={() => setRoute({ ...route, dashboardOpen: !route.dashboardOpen, item: undefined, folder: undefined })}
             onSelectDestination={(dest) => {
               setTemporaryDashboardFilter(null);
@@ -7236,10 +7248,11 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       <NonHomeShell
         header={{
           onBack: () => goBack.current(), backTitle: historyAt() > 0 ? undefined : 'Back to the page above', onForward: canGoForward() ? () => window.history.forward() : undefined,
-          onRefresh: () => {
-            void syncWorkspaceState();
-            if (route.view === 'project') void refreshProjectWorkSpace(route.projectId);
-            else if (route.view === 'workspace' && accountIdState) void refreshProjectWorkSpace(accountIdState);
+          onRefresh: async () => {
+            const jobs: Promise<unknown>[] = [syncWorkspaceState()];
+            if (route.view === 'project') jobs.push(refreshProjectWorkSpace(route.projectId));
+            else if (route.view === 'workspace' && accountIdState) jobs.push(refreshProjectWorkSpace(accountIdState));
+            await Promise.allSettled(jobs);
           },
           onSearch: (query) => submitQuery(query, undefined, { search: true }), isOffline, unreadNotificationsCount: unreadCount, notificationsOpen,
           onOpenNotifications: () => setNotificationsOpen((prev) => !prev), onOpenPageHelp: () => setRoute({ view: 'help', topic: helpPageOf(route) })
@@ -7251,16 +7264,22 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         onToggleSidebar={toggleSidebar}
         mobile={mobile}
         settingsMenu={isSettingsRoute(route) ? {
-          title: route.view === 'help' ? 'Help' : 'Settings',
+          title: route.view === 'help' ? 'Help & Guides' : route.view === 'org_settings' ? 'Organisation Settings' : 'Profile & Settings',
           backLabel: 'Back to work',
           onBack: () => setRoute(beforeSettings.current),
-          groups: [
-            { label: 'My account', items: ([['info', 'My Profile', <ProfileIcon key="i" />], ['security', 'Account & Security', <ShieldIcon key="i" />], ['preferences', 'General', <ProfileSettingsIcon key="i" />], ['notifications', 'Notifications', <BellIcon key="i" size={15} />], ['shortcuts', 'Keyboard shortcuts', <KeyboardIcon key="i" />]] as Array<[ProfileTab, string, React.ReactNode]>)
-              .map(([id, label, icon]) => ({ id, label, icon, active: route.view === 'profile' && route.tab === id, onSelect: () => setRoute({ view: 'profile', tab: id }) })) },
-            ...(role === 'admin' || role === 'owner' ? [{ label: 'Organisation', items: ([['general', 'Studio details', <OrganisationIcon key="i" />], ['branding', 'Branding', <PictureIcon key="i" size={15} />], ['connections', 'Storage', <StorageIcon key="i" size={15} />], ['billing', 'Subscription & Billing', <BillingIcon key="i" />], ...(role === 'owner' ? [['management', 'Ownership', <MeetingsIcon key="i" size={15} />]] : [])] as Array<[OrgSettingsTab, string, React.ReactNode]>)
-              .map(([id, label, icon]) => ({ id: `org-${id}`, label, icon, active: route.view === 'org_settings' && route.tab === id, onSelect: () => setRoute({ view: 'org_settings', tab: id }) })) }] : []),
-            { label: 'Help', items: [{ id: 'help', label: 'Help & Guides', icon: <HelpIcon />, active: route.view === 'help', onSelect: () => setRoute({ view: 'help' }) }] }
-          ]
+          groups: route.view === 'org_settings'
+            ? (role === 'admin' || role === 'owner' ? [{
+                label: 'Organisation Settings',
+                items: ([['general', 'Studio details', <OrganisationIcon key="i" />], ['branding', 'Branding', <PictureIcon key="i" size={15} />], ['connections', 'Storages', <StorageIcon key="i" size={15} />], ['billing', 'Subscription & Billing', <BillingIcon key="i" />], ...(role === 'owner' ? [['management', 'Ownership', <MeetingsIcon key="i" size={15} />]] : [])] as Array<[OrgSettingsTab, string, React.ReactNode]>)
+                  .map(([id, label, icon]) => ({ id: `org-${id}`, label, icon, active: route.tab === id, onSelect: () => setRoute({ view: 'org_settings', tab: id }) }))
+              }] : [])
+            : route.view === 'help'
+              ? [{ label: 'Help', items: [{ id: 'help', label: 'Help & Guides', icon: <HelpIcon />, active: true, onSelect: () => setRoute({ view: 'help' }) }] }]
+              : [{
+                  label: 'Profile & Settings',
+                  items: ([['info', 'My Profile', <ProfileIcon key="i" />], ['security', 'Account & Security', <ShieldIcon key="i" />], ['preferences', 'General', <ProfileSettingsIcon key="i" />], ['notifications', 'Notifications', <BellIcon key="i" size={15} />], ['shortcuts', 'Keyboard shortcuts', <KeyboardIcon key="i" />]] as Array<[ProfileTab, string, React.ReactNode]>)
+                    .map(([id, label, icon]) => ({ id, label, icon, active: route.view === 'profile' && route.tab === id, onSelect: () => setRoute({ view: 'profile', tab: id }) }))
+                }]
         } : null}
         fill={route.view === 'chat' || boardOpen}
         pageNav={boardOpen || route.view === 'chat' ? undefined : pageNav}

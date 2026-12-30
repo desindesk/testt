@@ -15,7 +15,7 @@ export interface GlobalHeaderProps {
   /** Missing when there is nothing to go forward to. */
   onForward?: () => void;
   /** Refreshes the current view. */
-  onRefresh?: () => void;
+  onRefresh?: () => void | Promise<unknown>;
   /** Searches everything. Used where the open page has no search of its own. */
   onSearch: (query: string) => void;
   isOffline: boolean;
@@ -52,9 +52,27 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
 }) => {
   useShortcutHints();
   const { token } = theme.useToken();
+  const [refreshing, setRefreshing] = React.useState(false);
   const badgeText = unreadNotificationsCount > 99 ? '99+' : String(unreadNotificationsCount);
+  const handleRefresh = async () => {
+    if (refreshing || isOffline) return;
+    if (!onRefresh) {
+      window.location.reload();
+      return;
+    }
+    setRefreshing(true);
+    const started = Date.now();
+    try {
+      await Promise.resolve(onRefresh());
+    } finally {
+      const elapsed = Date.now() - started;
+      const wait = Math.max(0, 420 - elapsed);
+      window.setTimeout(() => setRefreshing(false), wait);
+    }
+  };
   return (
     <Layout.Header className="cw-shell-header" style={{ height: 64, padding: 0, background: token.colorBgContainer }}>
+      {refreshing ? <div className="cw-header-refresh-bar" role="progressbar" aria-label="Refreshing" /> : null}
       <Tooltip placement="bottomLeft" title={`${sidebarOpen ? 'Hide the names in the' : 'Show the whole'} sidebar (${SIDEBAR_KEY})`}>
         <Button type="text" className="cw-header-trigger" data-testid="sidebar-toggle" aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'} aria-expanded={sidebarOpen}
           icon={sidebarOpen ? <MenuFoldIcon size={16} /> : <MenuUnfoldIcon size={16} />} onClick={onToggleSidebar} style={{ fontSize: 16, width: 64, height: 64 }} />
@@ -62,8 +80,8 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
       <div className="cw-header-steps">
         <Button type="text" data-testid="page-back" aria-label="Back" title={backTitle ?? `Back (${MAC ? 'Cmd+[' : 'Alt+Left'})`} disabled={!onBack} icon={<ArrowLeft size={16} />} onClick={onBack} />
         <Button type="text" data-testid="page-forward" aria-label="Forward" title={`Forward (${MAC ? 'Cmd+]' : 'Alt+Right'})`} disabled={!onForward} icon={<ArrowRight size={16} />} onClick={onForward} />
-        <Tooltip title="Refresh">
-          <Button type="text" data-testid="page-refresh" aria-label="Refresh" disabled={isOffline} icon={<RefreshIcon size={15} />} onClick={() => (onRefresh ? onRefresh() : window.location.reload())} />
+        <Tooltip title={refreshing ? 'Refreshing…' : 'Refresh'}>
+          <Button type="text" data-testid="page-refresh" className={refreshing ? 'cw-refresh-btn--spinning' : undefined} aria-label="Refresh" aria-busy={refreshing || undefined} disabled={isOffline} icon={<RefreshIcon size={15} />} onClick={() => { void handleRefresh(); }} />
         </Tooltip>
       </div>
       <HeaderSearchField onSearch={onSearch} />

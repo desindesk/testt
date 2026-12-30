@@ -776,7 +776,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                   data-testid="board-add-section-btn"
                   onClick={() => setAddingSection(true)}
                 >
-                  + Add Section
+                  + New Group
                 </Button>
                 <PopoverMenu
                   triggerLabel="⋯"
@@ -785,7 +785,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                   items={[
                     {
                       id: 'manage-sections',
-                      label: 'Manage Sections',
+                      label: 'Manage Groups',
                       icon: <SectionIcon size={15} />,
                       testId: 'board-manage-sections',
                       onSelect: () => setManagingBoardSections(true)
@@ -937,7 +937,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
           <ContextualState
             kind="empty"
             title="This Board is empty"
-            message="Use + Add Items to pin references directly onto this Board, or + Add Section to group references."
+            message="Use + Add Items to pin references directly onto this Board, or + New Group to group references."
           />
         ) : null}
 

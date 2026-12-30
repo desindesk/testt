@@ -60,7 +60,7 @@ export function Notifications({
   const unreadCount = notices?.filter((n) => !n.readAt).length ?? 0;
   const hasReadItems = Boolean(notices?.some((n) => Boolean(n.readAt)));
   const filtered = notices?.filter((n) => !unreadOnly || !n.readAt);
-  const visible = filtered && onViewAll ? filtered.slice(0, 6) : filtered;
+  const visible = filtered;
 
   const unread = unreadCount > 0
     ? <span data-testid="notifications-unread-summary" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--cw-link)' }}>{unreadCount} unread</span>

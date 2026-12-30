@@ -3,6 +3,7 @@ export * from './components/dateTime';
 export * from './components/useTemporaryOverlay';
 export * from './components/workspaceShortcuts';
 export * from './design-system/index.js';
+export * from './motion/index.js';
 export * from './tokens/tokens';
 export * from './components/Icons';
 export * from './components/OverflowMenu';

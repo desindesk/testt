@@ -16,6 +16,7 @@ import type { PageNavProps } from './PageNav';
 import { useShortcutHints, withShortcutHint } from '../components/workspaceShortcuts';
 import { GlobalHeader, type GlobalHeaderProps } from './GlobalHeader';
 import { ProfileMenu, type ProfileMenuProps } from './ProfileMenu';
+import { PageTransition, type PageTransitionDirection } from '../motion/motionPrimitives';
 
 export type MyWorkSection =
   | 'boards'
@@ -77,6 +78,10 @@ interface AppSiderProps {
   orgLogoUrl?: string | null;
   onOpenHome?: () => void;
   account?: Omit<ProfileMenuProps, 'compact' | 'collapsed'>;
+  /** Optional route/destination key for smooth shell-stable page transitions. */
+  transitionKey?: string;
+  /** Direction of the page transition (forward, back, or fade). */
+  transitionDirection?: PageTransitionDirection;
   children: React.ReactNode;
 }
 
@@ -107,16 +112,13 @@ const AppSider: React.FC<AppSiderProps> = ({ label, open, mobile, onClose, orgNa
       }
     };
   }, [open, mobile]);
-  // Width suits this screen, so it stays on this device.
+  // Temporary sidebar resize resets to the default layout on refresh/reopen.
   const [width, setWidth] = React.useState<number | null>(() => {
-    try { return clampSidebar(Number(localStorage.getItem(SIDEBAR_WIDTH_KEY))); } catch { return null; }
+    try { localStorage.removeItem(SIDEBAR_WIDTH_KEY); } catch { /* ignore */ }
+    return null;
   });
   const changeWidth = (next: number | null) => {
     setWidth(next);
-    try {
-      if (next === null) localStorage.removeItem(SIDEBAR_WIDTH_KEY);
-      else localStorage.setItem(SIDEBAR_WIDTH_KEY, String(next));
-    } catch { /* optional preference */ }
   };
   /** Closed on a computer, it stays as a narrow row of icons with their names on hover. */
   const rail = !mobile && !open;
@@ -542,12 +544,16 @@ export interface NonHomeShellProps extends MyWorkSidebarProps, Pick<AppSiderProp
   onReviewSubscription?: () => void;
   /** Shows a field for questions under the page, where there is no AI & Search window. */
   onSubmitAskSearch?: (query: string) => void;
+  /** Optional route/destination key for smooth shell-stable page transitions. */
+  transitionKey?: string;
+  /** Direction of the page transition (forward, back, or fade). */
+  transitionDirection?: PageTransitionDirection;
   children: React.ReactNode;
 }
 
 /** Every page but Home: Ant Design's Layout with the Sider on the left, and the header and the page beside it. */
 export const NonHomeShell: React.FC<NonHomeShellProps> = ({
-  header, settingsMenu, sidebarOpen, mobile, fill, onToggleSidebar, onCloseSidebar, orgName, orgLogoUrl, account, orgLifecycle, role, onReviewSubscription, onSubmitAskSearch, children, ...sidebar
+  header, settingsMenu, sidebarOpen, mobile, fill, onToggleSidebar, onCloseSidebar, orgName, orgLogoUrl, account, orgLifecycle, role, onReviewSubscription, onSubmitAskSearch, transitionKey, transitionDirection = 'forward', children, ...sidebar
 }) => {
   const { token } = theme.useToken();
   const isAdminOrOwner = role === 'admin' || role === 'owner';
@@ -583,7 +589,12 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
             ) : null}
 
             {settingsMenu && mobile ? <SettingsRow {...settingsMenu} /> : null}
-            {children}
+            <PageTransition
+              transitionKey={transitionKey ?? (sidebar.active ?? (typeof window !== 'undefined' ? window.location.pathname : 'page'))}
+              direction={transitionDirection}
+            >
+              {children}
+            </PageTransition>
           </div>
           {onSubmitAskSearch ? <div className="cw-bottom-composer-bar"><AskSearchComposer variant="bottom" onSubmit={onSubmitAskSearch} /></div> : null}
         </Layout.Content>

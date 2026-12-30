@@ -1151,7 +1151,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
         data-testid="others-add-section-btn"
         onClick={() => { setNewOthersSectionName(''); setAddingOthersSection(true); }}
       >
-        + Add Section
+        + New Group
       </Button>
     </Tooltip>
   ) : null;
@@ -1170,20 +1170,30 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
       tooltip={page?.projects ? 'Change Others layout, sorting and visible information' : 'Change layout, sorting and visible information'}
       testId="ws-view"
       count={chips.length}
-    >{(close) => (<>
+    >{() => (<>
       <LayoutChoice value={preferences.viewMode} onChange={(viewMode) => onUpdatePreferences({ ...preferences, viewMode })} />
       <ViewChoice heading="Sort" value={preferences.sortBy} options={SORT_FIELDS.map((field) => ({ ...field, testId: `sort-${field.id}` }))} onChange={(by) => saveSort(by, preferences.sortDirection)} />
       <ViewChoice heading="Order" value={preferences.sortDirection} options={[{ id: 'asc', label: 'Ascending', testId: 'sort-asc' }, { id: 'desc', label: 'Descending', testId: 'sort-desc' }]} onChange={(direction) => saveSort(preferences.sortBy, direction)} />
-      <ShowChoice heading="Show" options={COLUMNS.map((col) => [col.id, col.label] as const)} shown={shows}
-        onToggle={(id, on) => onUpdatePreferences(id === 'storage' ? { ...preferences, showStorage: on } : { ...preferences, hiddenColumns: on ? preferences.hiddenColumns.filter((col) => col !== id) : [...preferences.hiddenColumns, id] })} />
-      <Checkbox data-testid="show-counts" checked={!preferences.hideFolderCounts} onChange={(event) => onUpdatePreferences({ ...preferences, hideFolderCounts: !event.target.checked })}>Number of files in folders</Checkbox>
+      <ShowChoice
+        heading="Show"
+        options={[
+          ...COLUMNS.map((col) => [col.id, col.label] as const),
+          ['folderCounts', 'Number of files in folders'] as const,
+          ...(canEditWorkSpace ? [['hiddenItems', 'Hidden items'] as const] : [])
+        ]}
+        shown={(id) => (id === 'folderCounts' ? !preferences.hideFolderCounts : id === 'hiddenItems' ? includeHidden : shows(id))}
+        onToggle={(id, on) => {
+          if (id === 'folderCounts') { onUpdatePreferences({ ...preferences, hideFolderCounts: !on }); return; }
+          if (id === 'hiddenItems') { onToggleIncludeHidden(on); return; }
+          onUpdatePreferences(id === 'storage' ? { ...preferences, showStorage: on } : { ...preferences, hiddenColumns: on ? preferences.hiddenColumns.filter((col) => col !== id) : [...preferences.hiddenColumns, id] });
+        }}
+      />
       {tiles || tree.keys.length === 0 ? null : <FoldChoice expanded={narrowed || allOpen} collapsed={narrowed || openKeys.has(foldedMark)} onExpand={() => saveOpen(tree.keys)} onCollapse={() => saveOpen([])} />}
       <div className="cw-view-group">
-        <strong>Only files with</strong>
+        <strong>Filters</strong>
         <ViewSelect label="Stage" value={activeFilter.stage ?? ''} onChange={(stage) => setFilter({ stage: stage || undefined })} options={[['', 'Any Stage'], ['__UNSET__', 'Not set'], ...approvedStages.map((s) => [s.label, s.label] as const)]} />
         <ViewSelect label="Progress" value={activeFilter.progress ?? ''} onChange={(progress) => setFilter({ progress: (progress || undefined) as WorkSpaceFilterState['progress'] })} options={[['', 'Any Progress'], ['__UNSET__', 'Not set'], ...PROGRESS_OPTIONS.map((p) => [p, p] as const)]} />
       </div>
-      {canEditWorkSpace ? <Button data-testid="restore-hidden" disabled={isOffline} onClick={() => { close(); setRestoring({ showedBefore: includeHidden }); if (!includeHidden) onToggleIncludeHidden(true); }}>Restore Hidden Items…</Button> : null}
     </>)}</ViewPanel>
   );
 
@@ -1191,11 +1201,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     <PopoverMenu triggerLabel="⋯" triggerTestId="ws-more" menuWidth={270} ariaLabel={`More ${page?.projects ? 'Others' : areaName} actions`} items={[
       ...(page && desktopApp && canEditWorkSpace ? [{ id: 'add-on-desktop', group: 'add', label: 'Add files in the desktop app…', icon: <ExternalSquare size={14} />, onSelect: () => setAddingOnDesktop(true) }] : []),
       ...(hasDesktopCompanion ? [{ id: 'open-current', group: 'folder', label: 'Show Source Location', icon: <ExternalSquare size={14} />, disabled: !current?.folderEntry, onSelect: () => void onShowInFolder(current!.folderEntry!) }] : []),
-      ...(area === 'workspace' && canEditWorkSpace && onUpdateOthersSections ? [{ id: 'manage-sections', group: 'sections', label: 'Manage Sections', icon: <SectionIcon size={14} />, testId: 'others-manage-sections', onSelect: () => setManagingOthersSections(true) }] : []),
-      { id: 'manage-storage', group: 'storage', label: 'Manage Sources', icon: <StorageIcon size={14} />, onSelect: () => setManageSourcesOpen(true) },
-      ...(canEditWorkSpace ? [
-        ...(area === 'workspace' ? [] : [{ id: 'show-hidden', group: 'hidden', label: includeHidden ? 'Do Not Show Hidden Items' : 'Show Hidden Items', icon: <PreviewIcon size={14} />, onSelect: () => onToggleIncludeHidden(!includeHidden) }])
-      ] : [])
+      ...(area === 'workspace' && canEditWorkSpace && onUpdateOthersSections ? [{ id: 'manage-sections', group: 'sections', label: 'Manage Groups', icon: <SectionIcon size={14} />, testId: 'others-manage-sections', onSelect: () => setManagingOthersSections(true) }] : []),
+      { id: 'manage-storage', group: 'storage', label: 'Manage Storage', icon: <StorageIcon size={14} />, onSelect: () => setManageSourcesOpen(true) }
     ]} />
   );
 
@@ -1229,6 +1236,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
               <h2 className="cw-mywork-others">Others</h2>
             </div>
             <div className="cw-mywork-section-tools" role="toolbar" aria-label="Others section tools" data-testid="mywork-others-tools">
+              {primaryAddControl}
+              {addOthersSectionControl}
               {newFolderControl}
               {viewControl}
               {moreControl}
@@ -1519,7 +1528,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
 
       <Dialog
         open={addingOthersSection}
-        title="Add Section"
+        title="New Group"
         description="Organise files and folders inside Others without changing their physical storage."
         onClose={() => setAddingOthersSection(false)}
       >

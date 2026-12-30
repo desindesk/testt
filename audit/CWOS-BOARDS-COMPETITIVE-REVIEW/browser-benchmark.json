@@ -1,0 +1,42 @@
+[
+  {
+    "n": 50,
+    "loadMs": 1352,
+    "selectionMs": 615,
+    "domCards": 50,
+    "frameIntervalP95": 116.59999999999991,
+    "heapBytes": 86400000
+  },
+  {
+    "n": 100,
+    "loadMs": 1080,
+    "selectionMs": null,
+    "domCards": 14,
+    "frameIntervalP95": 16.800000000000182,
+    "heapBytes": 86400000
+  },
+  {
+    "n": 500,
+    "loadMs": 1306,
+    "selectionMs": null,
+    "domCards": 49,
+    "frameIntervalP95": 83.29999999999973,
+    "heapBytes": 86400000
+  },
+  {
+    "n": 1000,
+    "loadMs": 1380,
+    "selectionMs": null,
+    "domCards": 56,
+    "frameIntervalP95": 66.69999999999982,
+    "heapBytes": 86400000
+  },
+  {
+    "n": 5000,
+    "loadMs": 1482,
+    "selectionMs": null,
+    "domCards": 56,
+    "frameIntervalP95": 66.59999999999991,
+    "heapBytes": 86400000
+  }
+]

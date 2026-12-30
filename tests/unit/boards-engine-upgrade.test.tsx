@@ -4,10 +4,15 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BoardSpatialIndex,
+  arrangeItemsInColumn,
+  arrangeItemsInGrid,
+  arrangeItemsInRow,
   computeSmartSnap,
   computeVisibleWorldRect,
   cullVisibleConnectors,
   diffBoardSnapshots,
+  equaliseItemSizes,
+  removeItemOverlaps,
   type BoardCanvasItem,
   type BoardConnectorItem
 } from '@cwos/domain';
@@ -159,5 +164,37 @@ describe('Advanced Creative Boards Engine', () => {
     fireEvent.click(screen.getByTestId('board-ai-approve-btn'));
     await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
     expect(onApply.mock.calls[0]![0]).toHaveLength(4);
+  });
+
+  it('arranges selected items into rows, columns, grids, equalises sizes, and removes overlaps', () => {
+    const items = [
+      makeItem('a', 100, 100, { width: 200, height: 120 }),
+      makeItem('b', 110, 110, { width: 320, height: 180 }),
+      makeItem('c', 120, 120, { width: 240, height: 140 }),
+      makeItem('d', 130, 130, { width: 260, height: 150 })
+    ];
+
+    const row = arrangeItemsInRow(items, 20);
+    expect(row).toHaveLength(4);
+    expect(row[1]!.x).toBe(row[0]!.x + 200 + 20);
+    expect(new Set(row.map((r) => r.y)).size).toBe(1);
+
+    const col = arrangeItemsInColumn(items, 16);
+    expect(col).toHaveLength(4);
+    expect(col[1]!.y).toBe(col[0]!.y + 120 + 16);
+    expect(new Set(col.map((c) => c.x)).size).toBe(1);
+
+    const grid = arrangeItemsInGrid(items, 2, 20);
+    expect(grid).toHaveLength(4);
+    expect(grid[0]!.y).toBe(grid[1]!.y);
+    expect(grid[2]!.y).toBeGreaterThan(grid[0]!.y);
+
+    const eq = equaliseItemSizes(items);
+    expect(new Set(eq.map((e) => e.width)).size).toBe(1);
+    expect(new Set(eq.map((e) => e.height)).size).toBe(1);
+
+    const spread = removeItemOverlaps(items, 20);
+    expect(spread).toHaveLength(4);
+    expect(spread[1]!.x > spread[0]!.x || spread[1]!.y > spread[0]!.y).toBe(true);
   });
 });

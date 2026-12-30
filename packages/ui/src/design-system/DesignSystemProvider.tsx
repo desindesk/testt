@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'r
 import { useSystemAppearance, type AppearanceMode } from './appearance.js';
 import { buildAntdCssVariables } from './antdTokenBridge.js';
 import { LIGHT_ANTD_BADGE_TOKENS, LIGHT_ANTD_BUTTON_TOKENS, LIGHT_ANTD_COLOR_TOKENS } from './colorFoundation.js';
+import { ANTD_MOTION_TOKENS, buildMotionCssVariables } from '../motion/motionTokens.js';
 
 /**
  * The application's one permanent design foundation: official Ant Design 6.7.4.
@@ -17,7 +18,7 @@ import { LIGHT_ANTD_BADGE_TOKENS, LIGHT_ANTD_BUTTON_TOKENS, LIGHT_ANTD_COLOR_TOK
  * Application layout CSS reads a few CSS variables; they are filled from the resolved official tokens
  * (see antdTokenBridge), so every surface follows the same Ant Design values in both modes.
  */
-const MOTION_TOKENS = { motionDurationFast: '0.12s', motionDurationMid: '0.18s', motionDurationSlow: '0.24s' };
+const MOTION_TOKENS = ANTD_MOTION_TOKENS;
 
 export function buildThemeConfig(options: { isDark: boolean; reducedMotion: boolean; coarsePointer?: boolean }): ThemeConfig {
   const token: ThemeConfig['token'] = {
@@ -70,7 +71,13 @@ export function DesignSystemProvider({ children, appearance }: DesignSystemProvi
     () => buildThemeConfig({ isDark, reducedMotion, coarsePointer }),
     [isDark, reducedMotion, coarsePointer]
   );
-  const cssVariables = useMemo(() => buildAntdCssVariables(theme.getDesignToken(themeConfig), isDark), [themeConfig, isDark]);
+  const cssVariables = useMemo(
+    () => ({
+      ...buildAntdCssVariables(theme.getDesignToken(themeConfig), isDark),
+      ...buildMotionCssVariables(reducedMotion),
+    }),
+    [themeConfig, isDark, reducedMotion]
+  );
 
   useLayoutEffect(() => {
     if (typeof document === 'undefined') return;

@@ -21,9 +21,21 @@ export const CustomizeHomeDialog: React.FC<{ shortcuts: PanelDefinition[]; onClo
     order: next.hidden.includes(id) ? moveItem(order, order.indexOf(id), shown) : order,
     hidden: next.hidden.includes(id) ? next.hidden.filter((other) => other !== id) : [...next.hidden, id]
   });
+  const allSelected = next.hidden.length === 0;
+  const someSelected = shown > 0 && !allSelected;
+  const toggleAll = () => setNext({
+    ...next,
+    order,
+    hidden: allSelected ? [...order] : []
+  });
   const isDefault = JSON.stringify([order.slice(0, shown)]) === JSON.stringify([shortcuts.filter((shortcut) => !shortcut.defaultHidden).map((shortcut) => shortcut.id)]);
   return (
     <Dialog open title="Customize Home" description="Choose what stands on your Home, and drag to change the order. Only you see this." onClose={onClose}>
+      <div style={{ paddingBottom: 8, marginBottom: 4, borderBottom: '1px solid var(--cw-border-subtle)' }}>
+        <Checkbox data-testid="home-select-all" checked={allSelected} indeterminate={someSelected} onChange={toggleAll}>
+          Select all ({shown}/{order.length})
+        </Checkbox>
+      </div>
       <ul className="cw-home-choices" data-testid="home-choices">
         {order.map((id, index) => {
           const on = !next.hidden.includes(id);

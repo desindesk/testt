@@ -9,27 +9,37 @@ import {
   BoardSpatialIndex,
   VisualBoardMeta,
   VisualBoardWorkspacePayload,
+  arrangeItemsInColumn,
+  arrangeItemsInGrid,
+  arrangeItemsInRow,
   computeAlignedPositions,
   computeDistributedPositions,
   computeSmartSnap,
   computeVisibleWorldRect,
   cullVisibleConnectors,
   diffBoardSnapshots,
+  equaliseItemSizes,
   exportBoardToMarkdown,
   exportBoardToPlainText,
-  exportBoardToWordHtml
+  exportBoardToWordHtml,
+  normalizeItemHeights,
+  normalizeItemWidths,
+  removeItemOverlaps
 } from '@cwos/domain';
+import { BoardInspectorPanel } from './BoardInspectorPanel';
+import { BoardCutSheetView, BoardListView } from './BoardStructuredViews';
 import { Button } from '../components/Button';
 import { ArrowLeft, CloseIcon, Sparkle } from '../components/Icons';
 import { ConfirmDialog, Dialog, PopoverMenu, type MenuItem } from '../components/Overlays';
 import { BoardAiAssistPanel, type BoardAiProposedCard } from './BoardAiAssistPanel';
 import { BoardAutosaveQueue, formatBoardSaveStatus, type BoardSaveStatus } from './boardAutosave';
+import { extractPaletteFromImage } from './imagePalette';
 import type { BoardPickerItem } from './BoardsWorkspace';
 import { freePlace, type Box } from './freePlace';
 import { RecordPicker } from './RecordPicker';
 import { showToast as showMessage } from '../components/Toast';
 import { STICKY_COLORS, VisualBoardCardRenderer } from './VisualBoardCardRenderer';
-import { Input, Select, Button as AntButton } from 'antd';
+import { Input, Select, Segmented, Button as AntButton } from 'antd';
 import {
   AppstoreOutlined,
   RedoOutlined,
@@ -110,16 +120,16 @@ const TOOLBAR_ITEMS: Array<{
   defaultHeight?: number | null;
   defaultPayload: Record<string, unknown>;
 }> = [
-  { kind: 'note', label: 'Note', icon: <FormOutlined />, defaultWidth: 260, defaultPayload: { title: '', content: '' } },
-  { kind: 'sticky_note', label: 'Coloured note', icon: <SnippetsOutlined />, defaultWidth: 220, defaultPayload: { text: '', color: '#FFF4C4' } },
-  { kind: 'text', label: 'Text', icon: <FontSizeOutlined />, defaultWidth: 260, defaultPayload: { text: 'Heading', fontSize: 22, bold: true } },
-  { kind: 'todo_list', label: 'Checklist', icon: <CheckSquareOutlined />, defaultWidth: 260, defaultPayload: { title: 'Checklist', items: [] } },
-  { kind: 'column', label: 'Section', icon: <InsertRowRightOutlined />, defaultWidth: 300, defaultPayload: { title: 'Section', color: '#F7F8FA', collapsed: false } },
-  { kind: 'nested_board', label: 'Board inside', icon: <AppstoreOutlined />, defaultWidth: 240, defaultPayload: { title: 'New Sub-Board', coverColor: '#5046C8' } },
+  { kind: 'note', label: 'Note', icon: <FormOutlined />, defaultWidth: 300, defaultHeight: 220, defaultPayload: { title: '', content: '' } },
+  { kind: 'sticky_note', label: 'Coloured note', icon: <SnippetsOutlined />, defaultWidth: 220, defaultHeight: 180, defaultPayload: { text: '', color: '#FFF4C4' } },
+  { kind: 'text', label: 'Text', icon: <FontSizeOutlined />, defaultWidth: 280, defaultPayload: { text: 'Heading', fontSize: 22, bold: true } },
+  { kind: 'todo_list', label: 'Checklist', icon: <CheckSquareOutlined />, defaultWidth: 320, defaultPayload: { title: 'Checklist', items: [] } },
+  { kind: 'column', label: 'Section', icon: <InsertRowRightOutlined />, defaultWidth: 340, defaultPayload: { title: 'Section', color: '#F7F8FA', collapsed: false } },
+  { kind: 'nested_board', label: 'Board inside', icon: <AppstoreOutlined />, defaultWidth: 260, defaultPayload: { title: 'New Sub-Board', coverColor: '#5046C8' } },
   { kind: 'connector', label: 'Arrow', icon: <RiseOutlined />, defaultWidth: 180, defaultPayload: {} },
-  { kind: 'image', label: 'Image', icon: <PictureOutlined />, defaultWidth: 280, defaultPayload: { src: '', caption: '' } },
-  { kind: 'file_ref', label: 'File', icon: <FileOutlined />, defaultWidth: 260, defaultPayload: { fileName: 'Drawing.dwg', sourcePath: 'Connected storage' } },
-  { kind: 'folder_ref', label: 'Folder', icon: <FolderOutlined />, defaultWidth: 260, defaultPayload: { fileName: 'Project Folder', sourcePath: 'Connected folder' } },
+  { kind: 'image', label: 'Image', icon: <PictureOutlined />, defaultWidth: 320, defaultPayload: { src: '', caption: '' } },
+  { kind: 'file_ref', label: 'File', icon: <FileOutlined />, defaultWidth: 280, defaultPayload: { fileName: 'Drawing.dwg', sourcePath: 'Connected storage' } },
+  { kind: 'folder_ref', label: 'Folder', icon: <FolderOutlined />, defaultWidth: 280, defaultPayload: { fileName: 'Project Folder', sourcePath: 'Connected folder' } },
   { kind: 'link', label: 'Web link', icon: <LinkOutlined />, defaultWidth: 270, defaultPayload: { url: 'https://', title: 'Reference Link' } },
   { kind: 'swatch', label: 'Colour', icon: <BgColorsOutlined />, defaultWidth: 200, defaultPayload: { hex: '#5046C8', name: 'Studio Indigo', description: '' } },
   { kind: 'table', label: 'Table', icon: <TableOutlined />, defaultWidth: 440, defaultPayload: { title: 'Schedule / Budget', headers: ['Item', 'Qty', 'Rate', 'Total'], rows: [['Timber Cladding', '10', '120', '=B1*C1'], ['Total', '', '', '=SUM(D1:D1)']] } },
@@ -130,6 +140,8 @@ const TOOLBAR_ITEMS: Array<{
   { kind: 'audio', label: 'Audio', icon: <SoundOutlined />, defaultWidth: 280, defaultPayload: { title: 'Audio Note', url: '' } },
   { kind: 'map', label: 'Place', icon: <EnvironmentOutlined />, defaultWidth: 300, defaultPayload: { title: 'Site Pin', address: '', lat: 37.7955, lng: -122.3937 } },
   { kind: 'divider', label: 'Divider', icon: <MinusOutlined />, defaultWidth: 360, defaultHeight: 44, defaultPayload: { label: '', orientation: 'horizontal' } },
+  { kind: 'material_card', label: 'Material card', icon: <BgColorsOutlined />, defaultWidth: 280, defaultPayload: { name: 'Material Sample', category: '', manufacturer: '', productRef: '', sourceUrl: '', notes: '', src: '' } },
+  { kind: 'furniture_card', label: 'Furniture card', icon: <AppstoreOutlined />, defaultWidth: 280, defaultPayload: { name: 'Furniture Piece', brand: '', dimensions: '', sourceUrl: '', notes: '', src: '' } },
   { kind: 'comment_pin', label: 'Comment', icon: <CommentOutlined />, defaultWidth: 220, defaultPayload: { text: '' } }
 ];
 
@@ -158,7 +170,7 @@ const MAIN_TOOLS: ToolKind[] = ['image', 'note', 'column', 'text'];
 const MORE_TOOLS: Array<{ heading: string; kinds: ToolKind[] }> = [
   { heading: 'Write', kinds: ['sticky_note', 'todo_list', 'document', 'comment_pin', 'table'] },
   { heading: 'Files, links and Boards', kinds: ['file_ref', 'folder_ref', 'link', 'nested_board', 'video', 'audio', 'map'] },
-  { heading: 'Draw', kinds: ['connector', 'shape', 'drawing', 'swatch', 'divider'] }
+  { heading: 'Draw & Design', kinds: ['connector', 'shape', 'drawing', 'swatch', 'material_card', 'furniture_card', 'divider'] }
 ];
 /** How tall an item is before it is drawn, near enough to find a free place for it. */
 const USUAL_HEIGHT: Partial<Record<BoardCanvasItemKind, number>> = { column: 170, table: 220, document: 190, image: 200, video: 200, map: 220, drawing: 240, todo_list: 150 };
@@ -215,6 +227,34 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [selectedConnectorId, setSelectedConnectorId] = useState<string | null>(null);
   const [connectFromId, setConnectFromId] = useState<string | null>(null);
+  const spacePanRef = useRef(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        setCommandQuery('');
+        setCommandOpen((v) => !v);
+        return;
+      }
+      if (e.code !== 'Space') return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement | null)?.isContentEditable) return;
+      spacePanRef.current = true;
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') spacePanRef.current = false;
+    };
+    const onBlur = () => { spacePanRef.current = false; };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
 
   // Viewport pan & zoom (persisted independently per user + board)
   const vpKey = `cwos_board_vp_${preferenceScopeKey}_${workspace.board.id}`;
@@ -254,8 +294,14 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
   }, []);
 
   // Panels & Modals
+  const [boardViewMode, setBoardViewMode] = useState<'canvas' | 'list' | 'cutsheet'>('canvas');
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState('');
   const [presentationMode, setPresentationMode] = useState(false);
+  const [presentFrameIdx, setPresentFrameIdx] = useState(0);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
   const [aiAssistOpen, setAiAssistOpen] = useState(false);
+  const [minimapOpen, setMinimapOpen] = useState(false);
   const [snapToGrid, setSnapToGrid] = useState(true);
   const [snapToObjects, setSnapToObjects] = useState(true);
   const [saveStatus, setSaveStatus] = useState<BoardSaveStatus>('idle');
@@ -1018,6 +1064,47 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
     await onBatchUpdateItems(workspace.board.id, nextPos);
   };
 
+  const applyArrangement = (mode: 'row' | 'column' | 'grid' | 'equalise' | 'deoverlap') => {
+    if (!canEdit || selectedItems.length < 2) return;
+    pushUndo(items);
+    const updates =
+      mode === 'row'
+        ? arrangeItemsInRow(selectedItems)
+        : mode === 'column'
+          ? arrangeItemsInColumn(selectedItems)
+          : mode === 'grid'
+            ? arrangeItemsInGrid(selectedItems)
+            : mode === 'equalise'
+              ? equaliseItemSizes(selectedItems)
+              : removeItemOverlaps(selectedItems);
+    if (updates.length === 0) return;
+    const byId = new Map(updates.map((u) => [u.id, u]));
+    setItems((prev) => prev.map((i) => (byId.has(i.id) ? { ...i, ...byId.get(i.id)! } : i)));
+    autosaveQueue.enqueue(
+      { kind: 'batch_update', updates: updates.map((u) => ({ ...u })) },
+      autosaveExecutorsRef.current
+    );
+  };
+
+  const handleExtractPalette = async (imageItem: BoardCanvasItem) => {
+    const src = String(imageItem.payload.src ?? '');
+    if (!src || !canEdit) return;
+    const swatches = await extractPaletteFromImage(src, 5);
+    if (swatches.length === 0) {
+      showToast('Could not extract colours from this image.');
+      return;
+    }
+    const startX = imageItem.x + imageItem.width + 24;
+    for (let idx = 0; idx < swatches.length; idx += 1) {
+      const s = swatches[idx]!;
+      await spawnItem('swatch', startX, imageItem.y + idx * 88, {
+        width: 190,
+        payload: { hex: s.hex, name: s.hex, description: s.rgb }
+      });
+    }
+    showToast(`Extracted ${swatches.length} colour swatches`);
+  };
+
   const applyDistribution = async (axis: 'horizontal' | 'vertical') => {
     if (!canEdit || selectedItems.length < 3) return;
     pushUndo(items);
@@ -1143,14 +1230,14 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
     workspace.board.backgroundStyle === 'grid'
       ? {
           backgroundImage:
-            'linear-gradient(to right, var(--cw-border-divider) 1px, transparent 1px), linear-gradient(to bottom, var(--cw-border-divider) 1px, transparent 1px)',
-          backgroundSize: `${24 * viewport.zoom}px ${24 * viewport.zoom}px`,
+            'linear-gradient(to right, color-mix(in srgb, var(--cw-border-subtle) 55%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in srgb, var(--cw-border-subtle) 55%, transparent) 1px, transparent 1px)',
+          backgroundSize: `${32 * viewport.zoom}px ${32 * viewport.zoom}px`,
           backgroundPosition: `${viewport.x}px ${viewport.y}px`
         }
       : workspace.board.backgroundStyle === 'dots'
         ? {
-            backgroundImage: 'radial-gradient(var(--cw-border-control) 1px, transparent 1px)',
-            backgroundSize: `${24 * viewport.zoom}px ${24 * viewport.zoom}px`,
+            backgroundImage: 'radial-gradient(var(--cw-border-subtle) 1px, transparent 1px)',
+            backgroundSize: `${28 * viewport.zoom}px ${28 * viewport.zoom}px`,
             backgroundPosition: `${viewport.x}px ${viewport.y}px`
           }
         : {};
@@ -1289,7 +1376,8 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           }
           setSelectedIds(nextSelected);
 
-          if (!inColumn && canEdit && !item.locked && !presentationMode) {
+          const interactiveEl = (e.target as HTMLElement | null)?.closest('input,textarea,button,select,a,[contenteditable="true"]');
+          if (!interactiveEl && !inColumn && canEdit && !item.locked && !presentationMode) {
             const origins: Record<string, { x: number; y: number }> = {};
             for (const id of nextSelected) {
               const target = itemById.get(id);
@@ -1487,7 +1575,27 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
       {/* One row, so the Board keeps the room */}
       <header data-testid="visual-board-header" className="cw-board-header">
         {presentationMode ? (
-          <Button variant="secondary" onClick={() => setPresentationMode(false)} data-testid="exit-presentation">Leave full screen (Esc)</Button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Button variant="secondary" onClick={() => setPresentationMode(false)} data-testid="exit-presentation">Exit presentation (Esc)</Button>
+            {(() => {
+              const frames = canvasItems.filter((i) => i.kind === 'column');
+              if (frames.length === 0) return null;
+              const goFrame = (idx: number) => {
+                const wrapped = (idx + frames.length) % frames.length;
+                setPresentFrameIdx(wrapped);
+                focusItem(frames[wrapped]!);
+              };
+              return (
+                <>
+                  <Button variant="ghost" data-testid="present-prev-frame" onClick={() => goFrame(presentFrameIdx - 1)}>Prev</Button>
+                  <span style={{ fontSize: 12, color: 'var(--cw-text-secondary)' }}>
+                    Frame {Math.min(presentFrameIdx + 1, frames.length)} / {frames.length}
+                  </span>
+                  <Button variant="ghost" data-testid="present-next-frame" onClick={() => goFrame(presentFrameIdx + 1)}>Next</Button>
+                </>
+              );
+            })()}
+          </div>
         ) : (
           <Button variant="ghost" onClick={onBackToBoardsHome} data-testid="board-back-home" aria-label="Back to Boards" title="Back to Boards"><ArrowLeft size={14} /><span className="cw-board-wide">Boards</span></Button>
         )}
@@ -1506,6 +1614,19 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           }}
           variant="borderless"
         />
+        {!presentationMode ? (
+          <Segmented
+            size="small"
+            data-testid="board-view-mode"
+            value={boardViewMode}
+            onChange={(val) => setBoardViewMode(val as 'canvas' | 'list' | 'cutsheet')}
+            options={[
+              { value: 'canvas', label: 'Canvas' },
+              { value: 'list', label: 'List' },
+              { value: 'cutsheet', label: 'Cut Sheet' }
+            ]}
+          />
+        ) : null}
         {!presentationMode && formatBoardSaveStatus(saveStatus) ? (
           saveStatus === 'failed' ? (
             <AntButton
@@ -1555,6 +1676,32 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 </Button>
               </>
             ) : null}
+            <Button
+              variant="ghost"
+              data-testid="board-inspector-toggle-btn"
+              aria-pressed={inspectorOpen}
+              title="Toggle contextual inspector"
+              onClick={() => {
+                setAiAssistOpen(false);
+                setUnsortedOpen(false);
+                setCommentsOpen(false);
+                setInspectorOpen((v) => !v);
+              }}
+            >
+              <span className="cw-board-wide">Inspector</span>
+            </Button>
+            <Button
+              variant="secondary"
+              data-testid="board-header-present-btn"
+              title="Present this Board full screen"
+              onClick={() => {
+                setSelectedIds([]);
+                setPresentFrameIdx(0);
+                setPresentationMode(true);
+              }}
+            >
+              Present
+            </Button>
             <Button variant="secondary" onClick={() => setShareOpen(true)} data-testid="board-share-btn">{workspace.board.sharingMode === 'shared' ? 'Shared' : 'Share'}</Button>
             <PopoverMenu triggerLabel="⋯" ariaLabel="Board options" triggerTestId="board-menu" items={boardMenu} />
           </div>
@@ -1584,7 +1731,28 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           </aside>
         ) : null}
 
-        {/* Infinite 2D Freeform Canvas */}
+        {/* Structured List / Cut Sheet Views OR Infinite 2D Freeform Canvas */}
+        {!presentationMode && boardViewMode === 'list' ? (
+          <BoardListView
+            items={items}
+            selectedIds={selectedIds}
+            onSelectAndFocus={(item) => {
+              setSelectedIds([item.id]);
+              setInspectorOpen(true);
+              focusItem(item);
+            }}
+            onSwitchToCanvas={() => setBoardViewMode('canvas')}
+          />
+        ) : !presentationMode && boardViewMode === 'cutsheet' ? (
+          <BoardCutSheetView
+            boardName={boardName}
+            items={items}
+            onSelectItem={(item) => {
+              setSelectedIds([item.id]);
+              setInspectorOpen(true);
+            }}
+          />
+        ) : (
         <div
           ref={canvasWrapRef}
           data-testid="visual-board-canvas"
@@ -1592,10 +1760,19 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
             if (e.ctrlKey || e.metaKey) {
               e.preventDefault();
               const factor = e.deltaY < 0 ? 1.08 : 0.92;
-              setViewport((v) => ({
-                ...v,
-                zoom: Math.min(2.5, Math.max(0.25, Number((v.zoom * factor).toFixed(2))))
-              }));
+              const rect = canvasWrapRef.current?.getBoundingClientRect();
+              setViewport((v) => {
+                const nextZoom = Math.min(2.5, Math.max(0.25, Number((v.zoom * factor).toFixed(2))));
+                if (!rect || nextZoom === v.zoom) return { ...v, zoom: nextZoom };
+                const px = e.clientX - rect.left;
+                const py = e.clientY - rect.top;
+                const scaleRatio = nextZoom / v.zoom;
+                return {
+                  x: Math.round(px - (px - v.x) * scaleRatio),
+                  y: Math.round(py - (py - v.y) * scaleRatio),
+                  zoom: nextZoom
+                };
+              });
             } else {
               setViewport((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
             }
@@ -1623,8 +1800,8 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           }}
           onPointerDown={(e) => {
             setContextMenu(null);
-            // A finger moves the Board. With a mouse that is the wheel, or Alt and drag.
-            if (e.button === 1 || (e.button === 0 && e.altKey) || e.pointerType === 'touch') {
+            // A finger moves the Board. With a mouse that is the wheel, Space+drag, middle-click, or Alt+drag.
+            if (e.button === 1 || (e.button === 0 && (e.altKey || spacePanRef.current)) || e.pointerType === 'touch') {
               if (e.pointerType === 'touch') { setSelectedIds([]); setSelectedConnectorId(null); } else e.preventDefault();
               setPanState({ startX: e.clientX, startY: e.clientY, origX: viewport.x, origY: viewport.y });
               return;
@@ -1777,8 +1954,9 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                     <path
                       d={d}
                       fill="none"
-                      stroke={isSel ? 'var(--cw-selection)' : c.strokeColor}
-                      strokeWidth={isSel ? c.strokeWidth + 1.5 : c.strokeWidth}
+                      stroke={isSel ? 'var(--cw-selection)' : (c.strokeColor || 'var(--cw-border-strong)')}
+                      strokeOpacity={isSel ? 1 : 0.65}
+                      strokeWidth={isSel ? Math.max(2, c.strokeWidth + 1) : Math.min(1.75, c.strokeWidth || 1.5)}
                       strokeDasharray={dash}
                       markerEnd={c.endHead === 'arrow' ? 'url(#cw-arrow-end)' : undefined}
                     />
@@ -1865,6 +2043,23 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                   {one.kind === 'shape' ? ([['rounded_rect', 'Rounded'], ['rect', 'Square'], ['circle', 'Circle']] as const).map(([shapeType, label]) => (
                     <Button key={shapeType} variant="ghost" aria-pressed={one.payload.shapeType === shapeType} onClick={() => handleUpdatePayload(one.id, { shapeType })}>{label}</Button>
                   )) : null}
+                  {one.kind === 'image' ? (
+                    <PopoverMenu
+                      triggerLabel="Edit image"
+                      align="start"
+                      ariaLabel="Image adjustments"
+                      triggerTestId="board-image-edit-menu"
+                      items={[
+                        { id: 'rotate', label: 'Rotate 90°', onSelect: () => handleUpdatePayload(one.id, { rotate: ((Number(one.payload.rotate ?? 0) + 90) % 360) }) },
+                        { id: 'flip-x', label: 'Flip horizontally', onSelect: () => handleUpdatePayload(one.id, { flipX: !one.payload.flipX }) },
+                        { id: 'flip-y', label: 'Flip vertically', onSelect: () => handleUpdatePayload(one.id, { flipY: !one.payload.flipY }) },
+                        { id: 'fit', label: one.payload.fit === 'contain' ? 'Fill frame' : 'Fit inside frame', group: 'frame', onSelect: () => handleUpdatePayload(one.id, { fit: one.payload.fit === 'contain' ? 'cover' : 'contain' }) },
+                        { id: 'grayscale', label: one.payload.grayscale ? 'Restore colour' : 'Grayscale', group: 'tone', onSelect: () => handleUpdatePayload(one.id, { grayscale: !one.payload.grayscale }) },
+                        ...(one.payload.src ? [{ id: 'extract', label: 'Extract colour palette', group: 'palette', onSelect: () => void handleExtractPalette(one) }] : []),
+                        { id: 'reset-img', label: 'Restore original', group: 'reset', onSelect: () => handleUpdatePayload(one.id, { rotate: 0, flipX: false, flipY: false, fit: 'cover', opacity: 1, borderRadius: 8, brightness: 100, contrast: 100, saturate: 100, grayscale: false }) }
+                      ]}
+                    />
+                  ) : null}
                   <Button variant="ghost" onClick={() => void handleDuplicateSelected()}>Duplicate</Button>
                   <Button variant="ghost" danger onClick={() => setConfirmRemoveSelection(true)}>Remove</Button>
                   <PopoverMenu triggerLabel="⋯" ariaLabel="More for this item" triggerTestId="board-selection-more" items={oneMenu} />
@@ -1882,7 +2077,12 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                     ...(selectedItems.length >= 3 ? [
                       { id: 'across', label: 'Distribute horizontally', group: 'space', onSelect: () => void applyDistribution('horizontal') },
                       { id: 'down', label: 'Distribute vertically', group: 'space', onSelect: () => void applyDistribution('vertical') }
-                    ] : [])
+                    ] : []),
+                    { id: 'arrange-row', label: 'Arrange in row', group: 'arrange', heading: 'Smart arrange', onSelect: () => applyArrangement('row') },
+                    { id: 'arrange-col', label: 'Arrange in column', group: 'arrange', onSelect: () => applyArrangement('column') },
+                    { id: 'arrange-grid', label: 'Arrange in grid', group: 'arrange', onSelect: () => applyArrangement('grid') },
+                    { id: 'equalise', label: 'Equalise sizes', group: 'arrange', onSelect: () => applyArrangement('equalise') },
+                    { id: 'deoverlap', label: 'Remove overlaps', group: 'arrange', onSelect: () => applyArrangement('deoverlap') }
                   ]} />
                   <Button variant="ghost" onClick={toggleGroup}>{grouped ? 'Ungroup' : 'Group'}</Button>
                   <Button variant="ghost" onClick={() => void handleGroupIntoColumn()}>Put in a Section</Button>
@@ -1901,7 +2101,85 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
             {selectedItems.length > 0 ? (
               <AntButton type="text" size="small" data-testid="board-fit-selection" title="Fit selected content" onClick={fitToSelection}>Fit selection</AntButton>
             ) : null}
+            {canvasItems.length > 0 ? (
+              <AntButton type="text" size="small" data-testid="board-minimap-toggle" aria-pressed={minimapOpen} title="Toggle Board minimap" onClick={() => setMinimapOpen((v) => !v)}>Map</AntButton>
+            ) : null}
           </div>
+
+          {/* Optional Minimap for Large Boards */}
+          {minimapOpen && canvasItems.length > 0 && !presentationMode ? (() => {
+            const minX = Math.min(...canvasItems.map((i) => i.x));
+            const minY = Math.min(...canvasItems.map((i) => i.y));
+            const maxX = Math.max(...canvasItems.map((i) => i.x + i.width));
+            const maxY = Math.max(...canvasItems.map((i) => i.y + (i.height ?? 140)));
+            const spanX = Math.max(400, maxX - minX + 160);
+            const spanY = Math.max(300, maxY - minY + 160);
+            const mw = 180;
+            const mh = 112;
+            const scale = Math.min((mw - 12) / spanX, (mh - 12) / spanY);
+            const vpLeft = (-viewport.x / viewport.zoom - minX + 80) * scale;
+            const vpTop = (-viewport.y / viewport.zoom - minY + 80) * scale;
+            const vpW = (canvasSize.width / viewport.zoom) * scale;
+            const vpH = (canvasSize.height / viewport.zoom) * scale;
+            return (
+              <div
+                data-testid="board-minimap"
+                aria-label="Board minimap"
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  const r = e.currentTarget.getBoundingClientRect();
+                  const wx = (e.clientX - r.left) / scale + minX - 80;
+                  const wy = (e.clientY - r.top) / scale + minY - 80;
+                  setViewport((v) => ({
+                    ...v,
+                    x: Math.round(canvasSize.width / 2 - wx * v.zoom),
+                    y: Math.round(canvasSize.height / 2 - wy * v.zoom)
+                  }));
+                }}
+                style={{
+                  position: 'absolute',
+                  right: 16,
+                  bottom: 64,
+                  width: mw,
+                  height: mh,
+                  borderRadius: 8,
+                  border: '1px solid var(--cw-border-subtle)',
+                  background: 'var(--cw-bg-surface)',
+                  boxShadow: 'var(--cw-shadow-sm)',
+                  overflow: 'hidden',
+                  cursor: 'pointer',
+                  zIndex: 25
+                }}
+              >
+                {canvasItems.slice(0, 400).map((it) => (
+                  <div
+                    key={it.id}
+                    style={{
+                      position: 'absolute',
+                      left: Math.round((it.x - minX + 80) * scale),
+                      top: Math.round((it.y - minY + 80) * scale),
+                      width: Math.max(3, Math.round(it.width * scale)),
+                      height: Math.max(2, Math.round((it.height ?? 140) * scale)),
+                      background: selectedIds.includes(it.id) ? 'var(--cw-selection)' : 'var(--cw-border-control)',
+                      borderRadius: 1
+                    }}
+                  />
+                ))}
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: Math.round(vpLeft),
+                    top: Math.round(vpTop),
+                    width: Math.max(12, Math.round(vpW)),
+                    height: Math.max(10, Math.round(vpH)),
+                    border: '1.5px solid var(--cw-selection)',
+                    background: 'var(--cw-selection-hover)',
+                    pointerEvents: 'none'
+                  }}
+                />
+              </div>
+            );
+          })() : null}
 
           {/* Toast feedback */}
           {toast ? (
@@ -1925,6 +2203,153 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
             </div>
           ) : null}
         </div>
+        )}
+
+        {/* Board Command Palette (Ctrl+Shift+P) */}
+        <Dialog open={commandOpen} onClose={() => setCommandOpen(false)} title="Board Commands">
+          <div data-testid="board-command-palette" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <Input
+              autoFocus
+              size="middle"
+              placeholder="Type a command or element name…"
+              value={commandQuery}
+              onChange={(e) => setCommandQuery(e.target.value)}
+            />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 280, overflowY: 'auto' }}>
+              {[
+                { label: 'Switch to Canvas view', run: () => setBoardViewMode('canvas') },
+                { label: 'Switch to List view', run: () => setBoardViewMode('list') },
+                { label: 'Switch to Cut Sheet view', run: () => setBoardViewMode('cutsheet') },
+                { label: 'Fit all content to screen', run: () => fitToContent() },
+                { label: 'Reset zoom to 100%', run: () => setViewport({ x: 0, y: 0, zoom: 1 }) },
+                { label: 'Toggle Minimap', run: () => setMinimapOpen((v) => !v) },
+                { label: 'Present Board full screen', run: () => { setSelectedIds([]); setPresentFrameIdx(0); setPresentationMode(true); } },
+                ...TOOLBAR_ITEMS.filter((t) => canEdit && t.kind !== 'connector').map((t) => ({
+                  label: `Add ${t.label}`,
+                  run: () => {
+                    setBoardViewMode('canvas');
+                    const at = placeFor(t.kind as BoardCanvasItemKind);
+                    void spawnItem(t.kind as BoardCanvasItemKind, at.x, at.y);
+                  }
+                }))
+              ]
+                .filter((cmd) => !commandQuery.trim() || cmd.label.toLowerCase().includes(commandQuery.trim().toLowerCase()))
+                .map((cmd) => (
+                  <AntButton
+                    key={cmd.label}
+                    type="text"
+                    style={{ justifyContent: 'flex-start' }}
+                    onClick={() => {
+                      setCommandOpen(false);
+                      cmd.run();
+                    }}
+                  >
+                    {cmd.label}
+                  </AntButton>
+                ))}
+            </div>
+          </div>
+        </Dialog>
+
+        {/* Contextual Inspector Panel (Edit | Details | Related) */}
+        {!presentationMode && inspectorOpen && !aiAssistOpen && !unsortedOpen && !commentsOpen && (selectedItems.length > 0 || selectedConnector !== null) ? (
+          <BoardInspectorPanel
+            selectedItems={selectedItems}
+            selectedConnector={selectedConnector}
+            allItems={items}
+            allConnectors={connectors}
+            canEdit={canEdit}
+            onClose={() => setInspectorOpen(false)}
+            onUpdateItem={(itemId, patch) => {
+              if (!canEdit) return;
+              pushUndo(items);
+              setItems((prev) => prev.map((i) => (i.id === itemId ? { ...i, ...patch } : i)));
+              autosaveQueue.enqueue({ kind: 'update_item', itemId, patch: patch as Record<string, unknown> }, autosaveExecutorsRef.current);
+            }}
+            onUpdatePayload={handleUpdatePayload}
+            onDuplicateSelected={() => void handleDuplicateSelected()}
+            onDeleteSelected={() => void handleDeleteSelected()}
+            onToggleLockSelected={() => {
+              if (!canEdit || selectedItems.length === 0) return;
+              const nextLocked = !selectedItems.every((i) => i.locked);
+              pushUndo(items);
+              setItems((prev) => prev.map((i) => (selectedIds.includes(i.id) ? { ...i, locked: nextLocked } : i)));
+              autosaveQueue.enqueue(
+                { kind: 'batch_update', updates: selectedIds.map((id) => ({ id, locked: nextLocked })) },
+                autosaveExecutorsRef.current
+              );
+            }}
+            onLayerMove={(dir) => void handleLayerChange(dir)}
+            onAlign={(mode) => {
+              if (!canEdit || selectedItems.length < 2) return;
+              pushUndo(items);
+              const rects = selectedItems.map((i) => ({ id: i.id, x: i.x, y: i.y, width: i.width, height: i.height ?? 140 }));
+              const mapped = mode === 'centerH' ? 'center' : mode === 'centerV' ? 'middle' : mode;
+              const updates = computeAlignedPositions(rects, mapped);
+              const byId = new Map(updates.map((u) => [u.id, u]));
+              setItems((prev) => prev.map((i) => (byId.has(i.id) ? { ...i, x: byId.get(i.id)!.x, y: byId.get(i.id)!.y } : i)));
+              autosaveQueue.enqueue({ kind: 'batch_update', updates: updates.map((u) => ({ ...u })) }, autosaveExecutorsRef.current);
+            }}
+            onDistribute={(axis) => {
+              if (!canEdit || selectedItems.length < 3) return;
+              pushUndo(items);
+              const rects = selectedItems.map((i) => ({ id: i.id, x: i.x, y: i.y, width: i.width, height: i.height ?? 140 }));
+              const updates = computeDistributedPositions(rects, axis === 'h' ? 'horizontal' : 'vertical');
+              const byId = new Map(updates.map((u) => [u.id, u]));
+              setItems((prev) => prev.map((i) => (byId.has(i.id) ? { ...i, x: byId.get(i.id)!.x, y: byId.get(i.id)!.y } : i)));
+              autosaveQueue.enqueue({ kind: 'batch_update', updates: updates.map((u) => ({ ...u })) }, autosaveExecutorsRef.current);
+            }}
+            onSmartArrange={(mode) => {
+              if (!canEdit || selectedItems.length < 2) return;
+              pushUndo(items);
+              const updates =
+                mode === 'row'
+                  ? arrangeItemsInRow(selectedItems)
+                  : mode === 'column'
+                    ? arrangeItemsInColumn(selectedItems)
+                    : mode === 'grid'
+                      ? arrangeItemsInGrid(selectedItems)
+                      : mode === 'equalise'
+                        ? equaliseItemSizes(selectedItems)
+                        : mode === 'normalizeW'
+                          ? normalizeItemWidths(selectedItems)
+                          : mode === 'normalizeH'
+                            ? normalizeItemHeights(selectedItems)
+                            : removeItemOverlaps(selectedItems);
+              const byId = new Map(updates.map((u) => [u.id, u]));
+              setItems((prev) => prev.map((i) => (byId.has(i.id) ? { ...i, ...byId.get(i.id)! } : i)));
+              autosaveQueue.enqueue({ kind: 'batch_update', updates: updates.map((u) => ({ ...u })) }, autosaveExecutorsRef.current);
+            }}
+            onGroupToggle={toggleGroup}
+            onExtractPalette={(img) => void handleExtractPalette(img)}
+            onFocusItem={focusItem}
+            onOpenCwosRecord={onOpenCwosRecord}
+            onOpenFileRef={onOpenFileRef}
+            onRevealFileRef={onRevealFileRef}
+            onOpenNestedBoard={onOpenBoard}
+            onUpdateConnector={(connectorId, patch) => {
+              if (!canEdit) return;
+              setConnectors((prev) => prev.map((c) => (c.id === connectorId ? { ...c, ...patch } : c)));
+              void onUpdateConnector(workspace.board.id, connectorId, patch as Record<string, unknown>);
+            }}
+            onDeleteConnector={(connectorId) => {
+              if (!canEdit) return;
+              setConnectors((prev) => prev.filter((c) => c.id !== connectorId));
+              setSelectedConnectorId(null);
+              void onDeleteConnector(workspace.board.id, connectorId);
+            }}
+            onBrowseCwosRecords={onBrowseCwosRecords}
+            onInsertRelatedRecord={(rec) => {
+              const at = placeFor('cwos_record');
+              void spawnItem('cwos_record', at.x, at.y, {
+                sourceTargetKind: rec.targetKind,
+                sourceTargetId: rec.targetId,
+                sourceProjectId: rec.projectId ?? null,
+                payload: { label: rec.label, subtitle: rec.subtitle ?? '', targetKind: rec.targetKind }
+              });
+            }}
+          />
+        ) : null}
 
         {/* Collapsible AI Assist Drawer (Preview & Explicit Approval) */}
         {!presentationMode && aiAssistOpen ? (

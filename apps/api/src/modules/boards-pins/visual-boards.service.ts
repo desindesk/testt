@@ -62,6 +62,7 @@ import {
 import { DatabaseService } from '../../common/database/database.service';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { PolicyService } from '../policy/policy.module';
+import { NotifyService } from '../notifications/notify.module';
 import { TaskCoreService } from '../tasks/task-core.service';
 
 /** In the small picture of a Board these are plain boxes. What they point to may be closed to someone the Board is shared with. */
@@ -72,7 +73,8 @@ export class VisualBoardsService {
   constructor(
     private readonly db: DatabaseService,
     private readonly policy: PolicyService,
-    private readonly tasks: TaskCoreService
+    private readonly tasks: TaskCoreService,
+    private readonly notify: NotifyService
   ) {}
 
   private assertActiveMember(auth: AuthenticatedRequestContext) {
@@ -845,7 +847,7 @@ export class VisualBoardsService {
     itemId: string,
     patch: UpdateCanvasItemRequest
   ) {
-    const { actor, accessLevel } = await this.resolveBoardAccess(auth, boardId);
+    const { actor, boardRow, accessLevel } = await this.resolveBoardAccess(auth, boardId);
     this.assertCanEdit(actor, accessLevel);
 
     const existingRes = await this.db.query<{
@@ -937,7 +939,7 @@ export class VisualBoardsService {
     boardId: string,
     input: BatchUpdateCanvasItemsRequest
   ) {
-    const { actor, accessLevel } = await this.resolveBoardAccess(auth, boardId);
+    const { actor, boardRow, accessLevel } = await this.resolveBoardAccess(auth, boardId);
     this.assertCanEdit(actor, accessLevel);
 
     await this.db.withTransaction(async (tx) => {
@@ -983,7 +985,7 @@ export class VisualBoardsService {
   }
 
   async deleteCanvasItem(auth: AuthenticatedRequestContext, boardId: string, itemId: string) {
-    const { actor, accessLevel } = await this.resolveBoardAccess(auth, boardId);
+    const { actor, boardRow, accessLevel } = await this.resolveBoardAccess(auth, boardId);
     this.assertCanEdit(actor, accessLevel);
     // Deleting a Board card NEVER modifies or deletes physical files or underlying CWOS records!
     await this.db.query(
@@ -1026,7 +1028,7 @@ export class VisualBoardsService {
     boardId: string,
     input: CreateBoardConnectorRequest
   ): Promise<BoardConnectorItem> {
-    const { actor, accessLevel } = await this.resolveBoardAccess(auth, boardId);
+    const { actor, boardRow, accessLevel } = await this.resolveBoardAccess(auth, boardId);
     this.assertCanEdit(actor, accessLevel);
     const id = crypto.randomUUID();
     await this.db.query(
@@ -1082,7 +1084,7 @@ export class VisualBoardsService {
     connectorId: string,
     patch: UpdateBoardConnectorRequest
   ) {
-    const { actor, accessLevel } = await this.resolveBoardAccess(auth, boardId);
+    const { actor, boardRow, accessLevel } = await this.resolveBoardAccess(auth, boardId);
     this.assertCanEdit(actor, accessLevel);
     await this.db.query(
       `UPDATE board_connectors
@@ -1124,7 +1126,7 @@ export class VisualBoardsService {
   }
 
   async deleteConnector(auth: AuthenticatedRequestContext, boardId: string, connectorId: string) {
-    const { actor, accessLevel } = await this.resolveBoardAccess(auth, boardId);
+    const { actor, boardRow, accessLevel } = await this.resolveBoardAccess(auth, boardId);
     this.assertCanEdit(actor, accessLevel);
     await this.db.query(
       `DELETE FROM board_connectors WHERE id = $1 AND board_id = $2 AND org_id = $3`,
@@ -1140,7 +1142,7 @@ export class VisualBoardsService {
     boardId: string,
     input: UpsertBoardShareRequest
   ) {
-    const { actor, accessLevel } = await this.resolveBoardAccess(auth, boardId);
+    const { actor, boardRow, accessLevel } = await this.resolveBoardAccess(auth, boardId);
     if (accessLevel !== 'owner') {
       throw new DomainError('FORBIDDEN', 'Only the Board owner can manage sharing');
     }
@@ -1163,11 +1165,25 @@ export class VisualBoardsService {
       [crypto.randomUUID(), actor.orgId, boardId, input.accountId, actor.accountId, input.accessLevel]
     );
     await this.db.query(`UPDATE private_boards SET sharing_mode = 'shared', updated_at = now() WHERE id = $1`, [boardId]);
+    if (input.accountId !== actor.accountId) {
+      await this.notify.send(this.db, {
+        orgId: actor.orgId,
+        membershipId: memCheck.rows[0].id,
+        accountId: input.accountId,
+        category: 'board_share',
+        dedupeKey: `board-share:${boardId}:${input.accountId}:${input.accessLevel}`,
+        title: `Shared Board: ${boardRow.name}`,
+        body: `You now have ${input.accessLevel} access to this Board.`,
+        targetKind: 'board',
+        targetId: boardId,
+        projectId: boardRow.project_id
+      });
+    }
     return this.getBoardWorkspace(auth, boardId);
   }
 
   async removeShare(auth: AuthenticatedRequestContext, boardId: string, targetAccountId: string) {
-    const { actor, accessLevel } = await this.resolveBoardAccess(auth, boardId);
+    const { actor, boardRow, accessLevel } = await this.resolveBoardAccess(auth, boardId);
     if (accessLevel !== 'owner') {
       throw new DomainError('FORBIDDEN', 'Only the Board owner can revoke sharing');
     }
@@ -1192,7 +1208,7 @@ export class VisualBoardsService {
     boardId: string,
     input: CreateBoardCommentRequest
   ) {
-    const { actor, accessLevel } = await this.resolveBoardAccess(auth, boardId);
+    const { actor, boardRow, accessLevel } = await this.resolveBoardAccess(auth, boardId);
     if (actor.orgLifecycle === 'restricted') {
       throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot post comments while organisation is read-only');
     }
@@ -1205,6 +1221,36 @@ export class VisualBoardsService {
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
       [id, actor.orgId, boardId, input.itemId ?? null, input.parentCommentId ?? null, actor.accountId, input.body]
     );
+    // Notify Board owner and other shared collaborators (never self-notify)
+    const recipients = await this.db.query<{ membership_id: string; account_id: string }>(
+      `SELECT DISTINCT m.id AS membership_id, m.account_id
+         FROM memberships m
+        WHERE m.org_id = $1
+          AND m.state = 'active'
+          AND m.account_id <> $2
+          AND (
+            m.account_id = $3
+            OR EXISTS (
+              SELECT 1 FROM board_shares bs
+               WHERE bs.board_id = $4 AND bs.org_id = $1 AND bs.shared_with_account_id = m.account_id
+            )
+          )`,
+      [actor.orgId, actor.accountId, boardRow.owner_account_id, boardId]
+    );
+    for (const rec of recipients.rows) {
+      await this.notify.send(this.db, {
+        orgId: actor.orgId,
+        membershipId: rec.membership_id,
+        accountId: rec.account_id,
+        category: 'board_comment',
+        dedupeKey: `board-comment:${boardId}:${id}`,
+        title: `New comment on ${boardRow.name}`,
+        body: input.body.trim().slice(0, 140),
+        targetKind: 'board',
+        targetId: boardId,
+        projectId: boardRow.project_id
+      });
+    }
     return this.getBoardWorkspace(auth, boardId);
   }
 
@@ -1214,7 +1260,7 @@ export class VisualBoardsService {
     commentId: string,
     input: ToggleBoardCommentReactionRequest
   ) {
-    const { actor, accessLevel } = await this.resolveBoardAccess(auth, boardId);
+    const { actor, boardRow, accessLevel } = await this.resolveBoardAccess(auth, boardId);
     if (accessLevel === 'view' || actor.orgLifecycle === 'restricted') {
       throw new DomainError('FORBIDDEN', 'Cannot react on this Board');
     }

@@ -55,17 +55,18 @@ export const PageHead: React.FC<{
         {about ? <p className="cw-page-about">{ABOUT[about].text}</p> : null}
         {note ? <p data-testid={noteTestId}>{note}</p> : null}
       </div>
-      {tools ? <div className="cw-page-tools" role={toolsLabel ? 'toolbar' : undefined} aria-label={toolsLabel} data-testid={toolsTestId}>{tools}</div> : null}
+      {!hasRowTwo && tools ? <div className="cw-page-tools" role={toolsLabel ? 'toolbar' : undefined} aria-label={toolsLabel} data-testid={toolsTestId}>{tools}</div> : null}
       {hasRowTwo ? (
         <div className="cw-page-parts">
           {children ? <div className="cw-page-parts-left">{children}</div> : null}
-          {secondaryTools ? (
+          {tools || secondaryTools ? (
             <div
-              className="cw-page-secondary-tools"
+              className="cw-page-secondary-tools cw-page-tools"
               role="toolbar"
-              aria-label={secondaryToolsLabel ?? 'Secondary tools'}
-              data-testid={secondaryToolsTestId}
+              aria-label={secondaryToolsLabel ?? toolsLabel ?? 'Page tools'}
+              data-testid={secondaryToolsTestId ?? toolsTestId}
             >
+              {tools}
               {secondaryTools}
             </div>
           ) : null}

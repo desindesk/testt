@@ -787,7 +787,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             </>
           ) : null}
         </ViewPanel>
-        {canEdit ? <PopoverMenu triggerLabel="⋯" ariaLabel="Documents actions" items={[{ id: 'manage-sources', label: 'Manage Sources', icon: <StorageIcon size={16} />, onSelect: () => setManageSourcesOpen(true) }]} /> : null}
+        {canEdit ? <PopoverMenu triggerLabel="⋯" ariaLabel="Documents actions" items={[{ id: 'manage-sources', label: 'Manage Storage', icon: <StorageIcon size={16} />, onSelect: () => setManageSourcesOpen(true) }]} /> : null}
         </>}>
         {isOffline || (focusedFolderPath && onClearFocusedFolder) ? (
           <>

@@ -1,4 +1,5 @@
 import { isClosedFile, openFiles } from '../../common/files/open-files';
+import { NotifyModule } from '../notifications/notify.module';
 import crypto from 'node:crypto';
 import {
   Body,
@@ -1539,7 +1540,7 @@ export class PinsController {
 }
 
 @Module({
-  imports: [PolicyModule, TasksModule, MeetingsModule, SourcesModule, TaskCoreModule],
+  imports: [PolicyModule, TasksModule, MeetingsModule, SourcesModule, TaskCoreModule, NotifyModule],
   controllers: [BoardsController, PinsController, VisualBoardsController],
   providers: [BoardsPinsService, VisualBoardsService],
   exports: [BoardsPinsService, VisualBoardsService]

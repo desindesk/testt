@@ -172,20 +172,6 @@ export const AddFilesPopover: React.FC<AddFilesPopoverProps> = ({
         <div className="cw-add-popover-section">
           <div className="cw-add-location-head">
             <span className="cw-add-popover-label">File or folder location</span>
-            {!isCloudAccount ? (
-              <Segmented<'files' | 'folder'>
-                size="small"
-                aria-label="Selection type"
-                data-testid="add-browse-kind"
-                value={browseKind}
-                disabled={browsing || submitting}
-                onChange={(next) => { setBrowseKind(next); setStaged(null); setError(null); }}
-                options={[
-                  { value: 'files', label: 'Files' },
-                  { value: 'folder', label: 'Folder' }
-                ]}
-              />
-            ) : null}
           </div>
           <div className="cw-add-location-row">
             <Input

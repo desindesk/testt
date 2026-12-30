@@ -70,7 +70,7 @@ function generateBoard(count: number): { items: BoardCanvasItem[]; connectors: B
   return { items, connectors };
 }
 
-const counts = [100, 500, 1000, 5000];
+const counts = [50, 100, 500, 1000, 5000, 10000];
 const results = counts.map((count) => {
   const { items, connectors } = generateBoard(count);
   const t0 = performance.now();

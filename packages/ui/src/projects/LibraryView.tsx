@@ -600,7 +600,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               {canManageSection ? <Checkbox checked={includeHidden} onChange={(e) => { setIncludeHidden(e.target.checked); void onReload(e.target.checked); }}>Hidden items</Checkbox> : null}
             </div>
           </ViewPanel>
-          {canManageSection ? <PopoverMenu triggerLabel="⋯" ariaLabel="Library actions" items={[{ id: 'manage-sources', label: 'Manage Sources', icon: <StorageIcon size={16} />, onSelect: () => setManageSourcesOpen(true) }]} /> : null}
+          {canManageSection ? <PopoverMenu triggerLabel="⋯" ariaLabel="Library actions" items={[{ id: 'manage-sources', label: 'Manage Storage', icon: <StorageIcon size={16} />, onSelect: () => setManageSourcesOpen(true) }]} /> : null}
         </>}>
         {isOffline ? <StatusPill tone="warning">Offline. This is what was last seen.</StatusPill> : null}
       </PageHead>

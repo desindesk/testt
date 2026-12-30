@@ -132,10 +132,10 @@ describe('Locked UX & Component Invariants (2026-12-29)', () => {
       <PopoverMenu
         triggerLabel="⋯"
         ariaLabel="Actions"
-        items={[{ id: 'manage-sources', label: 'Manage Sources', onSelect: onSingle }]}
+        items={[{ id: 'manage-sources', label: 'Manage Storage', onSelect: onSingle }]}
       />
     );
-    const singleBtn = screen.getByRole('button', { name: 'Manage Sources' });
+    const singleBtn = screen.getByRole('button', { name: 'Manage Storage' });
     expect(singleBtn.getAttribute('aria-haspopup')).toBeNull();
     fireEvent.click(singleBtn);
     expect(onSingle).toHaveBeenCalledTimes(1);
@@ -146,7 +146,7 @@ describe('Locked UX & Component Invariants (2026-12-29)', () => {
         ariaLabel="Actions"
         items={[
           { id: 'manage-sections', label: 'Manage Sections', onSelect: vi.fn() },
-          { id: 'manage-sources', label: 'Manage Sources', onSelect: vi.fn() }
+          { id: 'manage-sources', label: 'Manage Storage', onSelect: vi.fn() }
         ]}
       />
     );

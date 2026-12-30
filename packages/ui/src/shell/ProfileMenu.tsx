@@ -73,7 +73,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
       align={compact ? 'end' : 'start'}
       menuWidth={272}
       inlineAfter={onChangeAppearance ? {
-        id: onOpenOrganisationSettings ? 'org_settings' : onOpenSettings ? 'settings' : 'profile',
+        id: onOpenOrganisationSettings ? 'org_settings' : 'profile',
         content: (
           <div className="cw-profile-theme" role="group" aria-label="Theme">
             <span>Theme</span>
@@ -102,10 +102,9 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
         </span>
       ))}
       items={[
-        { id: 'profile', group: 'me', label: 'Profile', icon: <ProfileIcon />, onSelect: onOpenProfile },
-        ...(onOpenSettings ? [{ id: 'settings', group: 'me', label: 'Settings', icon: <ProfileSettingsIcon />, onSelect: onOpenSettings }] : []),
+        { id: 'profile', group: 'me', label: 'Profile & Settings', icon: <ProfileSettingsIcon />, onSelect: onOpenProfile },
         ...(onOpenOrganisationSettings ? [{ id: 'org_settings', group: 'me', label: 'Organisation Settings', icon: <OrganisationIcon />, onSelect: onOpenOrganisationSettings }] : []),
-        { id: 'help', group: 'end', label: 'Help', icon: <HelpIcon />, hint: '›', onSelect: onOpenHelp },
+        { id: 'help', group: 'end', label: 'Help', icon: <HelpIcon />, onSelect: onOpenHelp },
         { id: 'sign_out', group: 'end', label: 'Log out', icon: <SignOutIcon />, onSelect: onSignOut }
       ]}
     />

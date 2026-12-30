@@ -22,10 +22,10 @@ describe('Universal Single-Action & Overflow Menu Rule', () => {
           triggerLabel="⋯"
           triggerTestId="library-more"
           ariaLabel="Library actions"
-          items={[{ id: 'manage-sources', label: 'Manage Sources', icon: <StorageIcon size={16} />, onSelect }]}
+          items={[{ id: 'manage-sources', label: 'Manage Storage', icon: <StorageIcon size={16} />, onSelect }]}
         />
       );
-      const btn = screen.getByRole('button', { name: 'Manage Sources' });
+      const btn = screen.getByRole('button', { name: 'Manage Storage' });
       expect(btn.getAttribute('aria-haspopup')).toBeNull();
       expect(btn.dataset.testid).toBe('library-more');
       fireEvent.click(btn);

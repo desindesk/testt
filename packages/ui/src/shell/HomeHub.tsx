@@ -122,25 +122,26 @@ export function computeTimeOfDayGreeting(
 
 interface HomeShortcut extends PanelDefinition { id: HomeDestination; adminOnly?: boolean }
 
-/** Every place Home can lead to. The first five stand there until a person chooses otherwise. Projects are in My Work, and Chat stays in the sidebar. */
+/** Every place Home can lead to. Projects are in My Work, and Chat stays in the sidebar. */
 const HOME_SHORTCUTS: HomeShortcut[] = [
   { id: 'my_work', label: 'My Work' },
   { id: 'library', label: 'Library' },
   { id: 'people', label: 'People' },
   { id: 'contacts', label: 'Contacts' },
+  { id: 'boards', label: 'Boards', defaultHidden: true },
   { id: 'org_settings', label: 'Organisation Settings', adminOnly: true },
   { id: 'tasks', label: 'Tasks', defaultHidden: true },
   { id: 'schedule', label: 'Schedule', defaultHidden: true },
   { id: 'meetings', label: 'Meetings', defaultHidden: true },
-  { id: 'boards', label: 'Boards', defaultHidden: true },
-  { id: 'storage', label: 'Storage & Connection', adminOnly: true, defaultHidden: true },
-  { id: 'notifications', label: 'Notifications', defaultHidden: true },
-  { id: 'settings', label: 'Settings', defaultHidden: true },
-  { id: 'help', label: 'Help & Guides', defaultHidden: true }
+  { id: 'storage', label: 'Storages', adminOnly: true, defaultHidden: true },
+  { id: 'settings', label: 'Profile & Settings', defaultHidden: true }
 ];
 
 /** What this person may open. A place that needs a role is not even offered without it. */
-export const homeShortcutsFor = (role: OrganisationRole): HomeShortcut[] => HOME_SHORTCUTS.filter((shortcut) => !shortcut.adminOnly || role === 'owner' || role === 'admin');
+export const homeShortcutsFor = (role: OrganisationRole): HomeShortcut[] =>
+  HOME_SHORTCUTS
+    .filter((shortcut) => !shortcut.adminOnly || role === 'owner' || role === 'admin')
+    .map((shortcut) => (shortcut.id === 'boards' && role === 'owner' ? { ...shortcut, defaultHidden: false } : shortcut));
 
 /**
  * Home (owner, 2026-12-25): the Organisation's name, a greeting, one field for questions and searches, and the shortcuts a
@@ -162,8 +163,30 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   }, [now]);
 
   const shortcuts = homeShortcutsFor(role);
-  const { layout, editable } = usePanelLayout('home', shortcuts);
+  const { layout, editable, save } = usePanelLayout('home', shortcuts);
+  const [dragId, setDragId] = useState<HomeDestination | null>(null);
+  const [dragOverId, setDragOverId] = useState<HomeDestination | null>(null);
   const shown = layout.order.filter((id) => !layout.hidden.includes(id)).map((id) => shortcuts.find((shortcut) => shortcut.id === id)!);
+
+  const handleDropShortcut = (targetId: HomeDestination) => {
+    if (!editable || !dragId || dragId === targetId) {
+      setDragId(null);
+      setDragOverId(null);
+      return;
+    }
+    const nextOrder = [...layout.order];
+    const fromIdx = nextOrder.indexOf(dragId);
+    const toIdx = nextOrder.indexOf(targetId);
+    if (fromIdx >= 0 && toIdx >= 0) {
+      const [moved] = nextOrder.splice(fromIdx, 1);
+      if (moved) {
+        nextOrder.splice(toIdx, 0, moved);
+        save({ ...layout, order: nextOrder });
+      }
+    }
+    setDragId(null);
+    setDragOverId(null);
+  };
 
   const badgeText = unreadNotifications > 99 ? '99+' : String(unreadNotifications);
 
@@ -213,7 +236,39 @@ export const HomeHub: React.FC<HomeHubProps> = ({
         </div>
         <nav aria-label="Workspace destinations" className="cw-home-dock" data-destination-count={shown.length}>
           {shown.map(({ id, label }) => (
-            <Button type="text" key={id} className="cw-home-dest" data-testid={`home-dest-${id}`} data-about={id} onClick={() => onNavigate(id)}>
+            <Button
+              type="text"
+              key={id}
+              className="cw-home-dest"
+              data-testid={`home-dest-${id}`}
+              data-about={id}
+              data-drag-over={dragOverId === id ? 'true' : undefined}
+              draggable={editable}
+              onDragStart={(e) => {
+                if (!editable) return;
+                setDragId(id);
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', id);
+              }}
+              onDragOver={(e) => {
+                if (!editable || !dragId || dragId === id) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                setDragOverId(id);
+              }}
+              onDragLeave={() => {
+                if (dragOverId === id) setDragOverId(null);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                handleDropShortcut(id);
+              }}
+              onDragEnd={() => {
+                setDragId(null);
+                setDragOverId(null);
+              }}
+              onClick={() => onNavigate(id)}
+            >
               <span className="cw-home-tile-icon" aria-hidden="true"><DestinationIcon kind={id} size={22} /></span>
               <span>{label}</span>
             </Button>

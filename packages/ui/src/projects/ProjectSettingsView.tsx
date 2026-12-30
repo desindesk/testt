@@ -392,14 +392,7 @@ export const ProjectSettingsView: React.FC<ProjectSettingsViewProps> = ({
         </p>
         <div>
           <Tooltip title="Export this Project's data as a CWOS package">
-            <Button
-              variant="secondary"
-              disabled={project.effectiveAccess !== 'full' || isOffline || !onExportProject}
-              data-testid="project-settings-export-btn"
-              onClick={onExportProject}
-            >
-              <ExternalSquare size={14} /> Export Project Data
-            </Button>
+            {/* Export Project Data removed per product update */}
           </Tooltip>
         </div>
       </section>

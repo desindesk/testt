@@ -5,6 +5,7 @@ import {
   ChecklistItem,
   DrawingStroke,
   evaluateBoardTableFormula,
+  hexToCmykString,
   hexToRgbString,
   normalizeHexColor,
   TASK_STATUS_LABELS,
@@ -369,12 +370,13 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
               {doneCount}/{todos.length}
             </span>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             {todos.map((t, idx) => (
               <div
                 key={t.id}
+                className="cw-checklist-row"
                 onPointerDown={(e) => e.stopPropagation()}
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}
+                style={{ fontSize: '13.5px' }}
               >
                 <Checkbox checked={t.done} disabled={!canEdit} onChange={() =>
                     updateTodos(todos.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))
@@ -386,19 +388,22 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
                   onChange={(e) =>
                     updateTodos(todos.map((x) => (x.id === t.id ? { ...x, text: e.target.value } : x)))
                   }
-                  variant="borderless" style={{ flex: 1, minWidth: 0, fontSize: '12.5px', textDecoration: t.done ? 'line-through' : 'none' }}
+                  variant="borderless" style={{ flex: 1, minWidth: 0, padding: '2px 0', fontSize: '13.5px', textDecoration: t.done ? 'line-through' : 'none', color: t.done ? 'var(--cw-text-muted)' : 'var(--cw-text-primary)' }}
                 />
-                {canEdit && onConvertTodoToTask && !t.linkedTaskId ? (
-                  <Button title="Convert checklist item to a Creative Work OS Task" onClick={() => onConvertTodoToTask(t.text, item.id, t.id)}>
-                    Make Task
-                  </Button>
-                ) : t.linkedTaskId ? (
-                  <span style={{ fontSize: '10px', color: 'var(--cw-success-text)', fontWeight: 600 }}>Task</span>
+                {t.linkedTaskId ? (
+                  <span style={{ fontSize: '11px', color: 'var(--cw-success-text)', fontWeight: 600, flexShrink: 0 }}>Task</span>
                 ) : null}
                 {canEdit ? (
-                  <Button type="text" aria-label={`Remove todo ${idx + 1}`} onClick={() => updateTodos(todos.filter((x) => x.id !== t.id))}>
-                    <CloseIcon size={12} />
-                  </Button>
+                  <span className="cw-checklist-row-actions">
+                    {onConvertTodoToTask && !t.linkedTaskId ? (
+                      <Button size="small" type="text" title="Convert checklist item to a Creative Work OS Task" onClick={() => onConvertTodoToTask(t.text, item.id, t.id)}>
+                        Make Task
+                      </Button>
+                    ) : null}
+                    <Button size="small" type="text" danger aria-label={`Remove todo ${idx + 1}`} onClick={() => updateTodos(todos.filter((x) => x.id !== t.id))}>
+                      <CloseIcon size={12} />
+                    </Button>
+                  </span>
                 ) : null}
               </div>
             ))}
@@ -430,6 +435,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
     case 'swatch': {
       const hex = normalizeHexColor(String(p.hex ?? '#5046C8'));
       const rgb = hexToRgbString(hex);
+      const cmyk = hexToCmykString(hex);
       return (
         <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', borderRadius: '8px' }}>
           <div style={{ height: '84px', background: hex, position: 'relative' }}>
@@ -459,13 +465,16 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
             />
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: 'var(--cw-text-secondary)' }}>
               <span style={{ fontFamily: 'var(--cw-font-mono)' }}>{hex} · {rgb}</span>
-              <Button onPointerDown={(e) => e.stopPropagation()} onClick={() => {
+              <Button size="small" onPointerDown={(e) => e.stopPropagation()} onClick={() => {
                   void navigator.clipboard?.writeText(hex).catch(() => undefined);
                   setCopiedHex(true);
                   setTimeout(() => setCopiedHex(false), 1200);
                 }}>
                 {copiedHex ? 'Copied' : 'Copy'}
               </Button>
+            </div>
+            <div title="Approximate CMYK derived from sRGB (uncalibrated)" style={{ fontSize: '10.5px', fontFamily: 'var(--cw-font-mono)', color: 'var(--cw-text-muted)' }}>
+              {cmyk} (sRGB)
             </div>
             <Input
               type="text"
@@ -626,13 +635,108 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
       );
     }
 
+    case 'material_card':
+    case 'furniture_card': {
+      const isMaterial = item.kind === 'material_card';
+      const src = String(p.src ?? '');
+      return (
+        <div
+          data-testid={`board-${item.kind}-${item.id}`}
+          style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', borderRadius: '8px' }}
+        >
+          <div style={{ position: 'relative', background: 'var(--cw-bg-subtle)', minHeight: '110px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            {src ? (
+              <img src={src} alt={String(p.name ?? (isMaterial ? 'Material' : 'Furniture'))} draggable={false} style={{ width: '100%', height: '140px', objectFit: 'cover', display: 'block' }} />
+            ) : (
+              <div style={{ padding: '16px 10px', textAlign: 'center', fontSize: '12px', color: 'var(--cw-text-muted)' }}>
+                <div>{isMaterial ? 'Material sample image' : 'Furniture reference image'}</div>
+                {canEdit ? (
+                  <input
+                    type="file"
+                    accept="image/*"
+                    style={{ marginTop: '6px', maxWidth: '100%', fontSize: '11px' }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result === 'string') onUpdatePayload(item.id, { src: reader.result });
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                ) : null}
+              </div>
+            )}
+          </div>
+          <div style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <span style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--cw-text-muted)' }}>
+              {isMaterial ? 'Material' : 'Furniture'}
+            </span>
+            <Input
+              variant="borderless"
+              readOnly={!canEdit}
+              value={String(p.name ?? '')}
+              placeholder={isMaterial ? 'Material name…' : 'Product name…'}
+              onChange={(e) => onUpdatePayload(item.id, { name: e.target.value })}
+              style={{ padding: 0, fontWeight: 600, fontSize: '13.5px' }}
+            />
+            <Input
+              variant="borderless"
+              readOnly={!canEdit}
+              value={String(isMaterial ? (p.manufacturer ?? '') : (p.brand ?? ''))}
+              placeholder={isMaterial ? 'Manufacturer / supplier…' : 'Brand / manufacturer…'}
+              onChange={(e) => onUpdatePayload(item.id, isMaterial ? { manufacturer: e.target.value } : { brand: e.target.value })}
+              style={{ padding: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}
+            />
+            <Input
+              variant="borderless"
+              readOnly={!canEdit}
+              value={String(isMaterial ? (p.productRef ?? '') : (p.dimensions ?? ''))}
+              placeholder={isMaterial ? 'Code / finish / category…' : 'Dimensions (W × D × H)…'}
+              onChange={(e) => onUpdatePayload(item.id, isMaterial ? { productRef: e.target.value } : { dimensions: e.target.value })}
+              style={{ padding: 0, fontSize: '12px', color: 'var(--cw-text-muted)' }}
+            />
+            <Input.TextArea
+              variant="borderless"
+              autoSize={{ minRows: 1, maxRows: 4 }}
+              readOnly={!canEdit}
+              value={String(p.notes ?? '')}
+              placeholder="Studio notes…"
+              onChange={(e) => onUpdatePayload(item.id, { notes: e.target.value })}
+              style={{ padding: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}
+            />
+          </div>
+        </div>
+      );
+    }
+
     case 'image': {
       const src = String(p.src ?? '');
       const fit = (p.fit as 'cover' | 'contain') ?? 'cover';
       const aspect = String(p.cropAspect ?? 'auto');
+      const rotate = typeof p.rotate === 'number' ? p.rotate : 0;
+      const flipX = Boolean(p.flipX);
+      const flipY = Boolean(p.flipY);
+      const opacity = typeof p.opacity === 'number' ? Math.max(0.1, Math.min(1, p.opacity)) : 1;
+      const radius = typeof p.borderRadius === 'number' ? Math.max(0, Math.min(32, p.borderRadius)) : 8;
+      const brightness = typeof p.brightness === 'number' ? p.brightness : 100;
+      const contrast = typeof p.contrast === 'number' ? p.contrast : 100;
+      const saturate = typeof p.saturate === 'number' ? p.saturate : 100;
+      const grayscale = Boolean(p.grayscale);
+      const transformParts: string[] = [];
+      if (rotate) transformParts.push(`rotate(${rotate}deg)`);
+      if (flipX) transformParts.push('scaleX(-1)');
+      if (flipY) transformParts.push('scaleY(-1)');
+      const filterParts: string[] = [];
+      if (brightness !== 100) filterParts.push(`brightness(${brightness}%)`);
+      if (contrast !== 100) filterParts.push(`contrast(${contrast}%)`);
+      if (saturate !== 100) filterParts.push(`saturate(${saturate}%)`);
+      if (grayscale) filterParts.push('grayscale(100%)');
       const annotationStrokes = Array.isArray(p.annotationStrokes) ? (p.annotationStrokes as DrawingStroke[]) : [];
       return (
-        <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', borderRadius: '8px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', borderRadius: `${radius}px` }}>
           <div style={{ position: 'relative', background: 'var(--cw-bg-subtle)', minHeight: '140px' }}>
             {src ? (
               <img
@@ -644,7 +748,10 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
                   height: aspect === 'square' ? `${item.width}px` : aspect === '16:9' ? `${Math.round((item.width * 9) / 16)}px` : 'auto',
                   maxHeight: '420px',
                   objectFit: fit,
-                  display: 'block'
+                  display: 'block',
+                  opacity,
+                  transform: transformParts.length ? transformParts.join(' ') : undefined,
+                  filter: filterParts.length ? filterParts.join(' ') : undefined
                 }}
               />
             ) : (

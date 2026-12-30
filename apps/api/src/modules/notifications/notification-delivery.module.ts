@@ -73,6 +73,26 @@ export class NotificationDeliveryService {
           sourceAccessible = false;
         }
       }
+      if (sourceAccessible && r.target_kind === 'board' && r.target_id) {
+        const boardAccess = await this.db.query<{ id: string }>(
+          `SELECT b.id
+             FROM private_boards b
+            WHERE b.id = $1
+              AND b.org_id = $2
+              AND b.lifecycle = 'active'
+              AND (
+                b.owner_account_id = $3
+                OR EXISTS (
+                  SELECT 1 FROM board_shares bs
+                   WHERE bs.board_id = b.id AND bs.org_id = $2 AND bs.shared_with_account_id = $3
+                )
+              )`,
+          [r.target_id, actor.orgId, actor.accountId]
+        );
+        if (!boardAccess.rows[0]) {
+          sourceAccessible = false;
+        }
+      }
       const safe = redactNotificationForRevokedSource(
         {
           id: r.id,

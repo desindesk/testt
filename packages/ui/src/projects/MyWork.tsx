@@ -44,10 +44,11 @@ export const MyWorkProjects: React.FC<{
   onOpen: (projectId: string) => void;
   onShowAll: () => void;
   onNewProject?: () => void;
+  onNewGroup?: () => void;
   onReload?: () => void;
-}> = ({ projects, loadState, recentProjectIds = [], facts, view, onChangeView, onOpen, onShowAll, onNewProject, onReload }) => {
+}> = ({ projects, loadState, recentProjectIds = [], facts, view, onChangeView, onOpen, onShowAll, onNewProject, onNewGroup, onReload }) => {
   const wanted = useHeaderSearch()?.value.trim().toLowerCase() ?? '';
-  const viewMode = view?.viewMode ?? 'tiles';
+  const viewMode = view?.viewMode ?? 'details';
   const showDescription = Boolean(view?.showDescription);
   const showStorage = Boolean(view?.showStorage);
   const sortBy: ProjectsSortBy = view?.sortBy ?? 'name';
@@ -96,13 +97,22 @@ export const MyWorkProjects: React.FC<{
               {listed.length}
             </span>
           ) : null}
-          {shown.length < listed.length ? (
-            <Button variant="ghost" data-testid="mywork-all-projects" onClick={onShowAll}>
-              All {listed.length} Projects
-            </Button>
-          ) : null}
         </div>
         <div className="cw-mywork-section-tools" role="toolbar" aria-label="Projects section tools" data-testid="mywork-projects-tools">
+          {onNewProject ? (
+            <Tooltip title="Create a Project in your storage">
+              <Button variant="primary" data-testid="mywork-new-project" onClick={onNewProject}>
+                + New Project
+              </Button>
+            </Tooltip>
+          ) : null}
+          {onNewGroup ? (
+            <Tooltip title="Organise Projects into a new Group">
+              <Button data-testid="mywork-new-group" onClick={onNewGroup}>
+                + New Group
+              </Button>
+            </Tooltip>
+          ) : null}
           <ViewPanel
             ariaLabel="Projects View"
             tooltip="Change Projects layout, sorting and visible information"
@@ -136,11 +146,6 @@ export const MyWorkProjects: React.FC<{
               ]}
             />
           </ViewPanel>
-          {onNewProject ? (
-            <Tooltip title="Create a Project in your storage">
-              <Button data-testid="mywork-new-project" onClick={onNewProject}>+ New Project</Button>
-            </Tooltip>
-          ) : null}
         </div>
       </div>
       {!projects.length && loadState !== 'ready' ? (

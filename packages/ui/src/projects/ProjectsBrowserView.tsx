@@ -533,7 +533,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
       add('edit', 'information', 'Edit Project information', <FileTextOutlinedIcon size={14} />, () => onEditProjectInformation(project.id));
     }
     if (onExportProject && project.effectiveAccess === 'full' && !trashed && !isOffline) {
-      add('manage', 'export', 'Export Project Data', <ExternalSquare size={14} />, () => onExportProject(project.id, project.name));
+      // Export Project Data removed per product update
     }
     if (!full) return items.map((item) => (OFTEN.has(item.id) ? item : { ...item, seldom: true }));
     if (lifecycle === 'active' && onMoveProject) {
@@ -1140,21 +1140,11 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
           onSelect: () => onChangeLifecycleFilter('trashed')
         }]
       : []),
-    ...(onExportProjects && !isOffline && eligibleExportProjects.length > 0
-      ? [{
-          id: 'export',
-          group: 'data',
-          label: 'Export Project Data',
-          icon: <ExternalSquare size={14} />,
-          testId: 'projects-settings-export',
-          onSelect: () => onExportProjects()
-        }]
-      : []),
     ...(manage
       ? [{
           id: 'sections',
           group: 'preferences',
-          label: 'Manage Sections',
+          label: 'Manage Groups',
           icon: <SettingsIcon size={14} />,
           testId: 'projects-settings-sections',
           onSelect: () => setSectionManagementOpen(true)
@@ -1290,23 +1280,21 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
               />
             </Tooltip>
           </>
-        ) : (
-          /* Row 1 right: Primary + New Project button aligned horizontally with Projects heading */
-          canCreateProject && onOpenNewProject ? (
-            <Tooltip title="Create a Project in your storage">
-              <Button variant="primary" data-testid="new-project-button" onClick={onOpenNewProject}>
-                + New Project
-              </Button>
-            </Tooltip>
-          ) : null
-        )}
+        ) : null}
         secondaryTools={lifecycleFilter === 'active' ? (
-          /* Row 2 right: Secondary toolbar (+ Add Section | View ▾ | Settings Icon) */
+          /* Row 2 right: Toolbar (+ New Project | + New Group | View ▾ | Settings Icon) */
           <>
+            {canCreateProject && onOpenNewProject ? (
+              <Tooltip title="Create a Project in your storage">
+                <Button variant="primary" data-testid="new-project-button" onClick={onOpenNewProject}>
+                  + New Project
+                </Button>
+              </Tooltip>
+            ) : null}
             {manage && onCreateSection ? (
               <Tooltip title="Organise Projects into a new Section">
                 <Button data-testid="add-section-open" onClick={() => { setNewSectionName(''); setAddingSection(true); }}>
-                  + Add Section
+                  + New Group
                 </Button>
               </Tooltip>
             ) : null}
@@ -1399,7 +1387,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
               try { localStorage.setItem(SECTIONS_OFFERED, '1'); } catch { /* ignore */ }
             }
           }}
-          action={<Button onClick={() => { setNewSectionName(''); setAddingSection(true); }}>Add Section</Button>}
+          action={<Button onClick={() => { setNewSectionName(''); setAddingSection(true); }}>New Group</Button>}
         />
       ) : null}
 
@@ -1714,7 +1702,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         </div>
       </Dialog>
 
-      <Dialog open={addingSection} title="Add Section" onClose={() => setAddingSection(false)}>
+      <Dialog open={addingSection} title="New Group" onClose={() => setAddingSection(false)}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -1730,7 +1718,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
           <TextField label="Section name" value={newSectionName} onChange={(e) => setNewSectionName(e.target.value)} required />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setAddingSection(false)}>Cancel</Button>
-            <Button type="submit" variant="primary" data-testid="add-section-btn" disabled={busy || !newSectionName.trim()}>Add Section</Button>
+            <Button type="submit" variant="primary" data-testid="add-section-btn" disabled={busy || !newSectionName.trim()}>New Group</Button>
           </div>
         </form>
       </Dialog>

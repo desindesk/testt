@@ -373,7 +373,7 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
     <>
       <Dialog
         open={open}
-        title="Manage Sections"
+        title="Manage Groups"
         description={`Organise, rename, reorder or remove Sections. Removing a Section always preserves its ${itemNoun} and Subsections.`}
         onClose={() => {
           setCreatingParentId(undefined);
@@ -423,7 +423,7 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
                     setCreatingParentId(null);
                   }}
                 >
-                  + Add Section
+                  + New Group
                 </Button>
               ) : null}
             </div>
@@ -464,7 +464,7 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
                   onChange={(e) => setNewName(e.target.value)}
                 />
                 <Button type="submit" variant="primary" disabled={!newName.trim() || working || busy}>
-                  {creatingParent ? 'Add Subsection' : 'Add Section'}
+                  {creatingParent ? 'New Subgroup' : 'New Group'}
                 </Button>
                 <Button variant="secondary" onClick={() => setCreatingParentId(undefined)}>
                   Cancel

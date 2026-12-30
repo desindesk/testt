@@ -1,0 +1,3 @@
+# 01 — Executive Summary
+
+Unified CWOS Boards combines Milanote creative organisation, PureRef image reference workflows, Morpholio Board architecture/interior design cards (`material_card`, `furniture_card`), Eagle asset integration, Cosmos permission-aware discovery, Figma precision editing/alignment, Miro workspace navigation/minimap, and Whimsical visual connectors into one Ant Design 6.7.4 workspace.
