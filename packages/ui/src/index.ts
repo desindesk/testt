@@ -16,6 +16,7 @@ export * from './components/OwnerExpiryReminderModal';
 export * from './components/Button';
 export * from './components/InputsAndPills';
 export * from './components/Overlays';
+export * from './components/InlineRenameInput';
 export * from './components/ManageSectionsDialog';
 export * from './components/StructureAndForms';
 export * from './components/SidePanel';

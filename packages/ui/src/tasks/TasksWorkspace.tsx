@@ -32,7 +32,7 @@ import { SidePanel } from '../components/SidePanel';
 import { showToast } from '../components/Toast';
 import { useRowKeys } from '../components/useRowKeys';
 import { FilterChips, ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
-import { ConfirmDialog, ContextMenu, PopoverMenu, contextMenuKeyboardAnchor, runSelectionShortcut, type MenuItem } from '../components/Overlays';
+import { ConfirmDialog, ContextMenu, PopoverMenu, contextMenuKeyboardAnchor, isEditableContextTarget, runSelectionShortcut, triggerUniversalRefresh, type MenuItem } from '../components/Overlays';
 import { ContextualState } from '../components/StructureAndForms';
 import { TaskDetailActions, TaskDetailPanel } from './TaskDetailPanel';
 import {
@@ -298,10 +298,19 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
   const conflicts = props.conflicts.filter((c) => tasks.some((t) => t.id === c.taskId));
   const every = (allowed: (task: TaskSummaryRecord) => boolean) => !isOffline && selected.every((t) => allowed(t) && !pendingTaskIds.has(t.id));
 
+  const [workspaceMenu, setWorkspaceMenu] = useState<{ x: number; y: number } | null>(null);
+
   return (
     <section
       data-testid="tasks-workspace"
-      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', color: 'var(--cw-text-primary)' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', color: 'var(--cw-text-primary)', flex: 1 }}
+      onContextMenu={(e) => {
+        if (isEditableContextTarget(e.target)) return;
+        if (e.target instanceof Element && e.target.closest('button, a, [role="listitem"], [data-row]')) return;
+        if (recovering || isOffline) return;
+        e.preventDefault();
+        setWorkspaceMenu({ x: e.clientX, y: e.clientY });
+      }}
     >
       <PageHead level={scope === 'project' ? 2 : 1} title={recovering ? 'Trash' : scope === 'project' ? 'Project Tasks' : 'Tasks'} noteTestId={scope === 'project' && !recovering ? 'project-tasks-orientation' : undefined}
         note={recovering ? 'Deleted Tasks stay here for 30 days.' : scope === 'project' && props.loadState === 'ready' ? orientation : null}
@@ -458,11 +467,9 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
           initial={scope === 'my_work' ? { assigneeMembershipIds: [props.currentMembershipId] } : undefined}
           onCancel={() => setCreating(false)}
           onCreate={async (input, another) => {
-            const created = await props.onCreateTask(input);
+            await props.onCreateTask(input);
             if (another) return;
             setCreating(false);
-            // The Task exists now; failing to open it must not look like a failed creation.
-            await props.onSelectTask(created.id).catch(() => undefined);
           }}
         />
       ) : details ? (
@@ -486,6 +493,18 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
         destructive
         onCancel={() => setDeletingTask(null)}
         onConfirm={confirmDeleteTask}
+      />
+      <ContextMenu
+        open={Boolean(workspaceMenu)}
+        x={workspaceMenu?.x ?? 0}
+        y={workspaceMenu?.y ?? 0}
+        ariaLabel="Tasks workspace actions"
+        onClose={() => setWorkspaceMenu(null)}
+        items={[
+          ...(props.canCreateTask && !recovering ? [{ id: 'tasks-ctx-new', group: 'create', label: 'New Task', onSelect: () => { setWorkspaceMenu(null); openCreate(); } }] : []),
+          ...(!isOffline && !recovering ? [{ id: 'tasks-ctx-trash', group: 'manage', label: 'Trash', onSelect: () => { setWorkspaceMenu(null); setRecovering(true); void props.onLoadTrashed?.(); } }] : []),
+          { id: 'tasks-ctx-refresh', group: 'refresh', label: 'Refresh', hint: 'F5', onSelect: () => { setWorkspaceMenu(null); triggerUniversalRefresh(); } }
+        ]}
       />
     </section>
   );

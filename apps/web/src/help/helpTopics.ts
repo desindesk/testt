@@ -31,7 +31,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'home_navigation',
     category: 'Start here',
     title: 'Find your way around',
-    summary: 'Home has AI & Search and the main areas. On every other page the sidebar takes you to Home, My Work, Library, Boards, Tasks, Schedule, Meetings and Chat, with your pins below. My Work has three views: Projects, Others for your own files outside Projects, and All for both. People and Contacts are on Home. Organisation Settings are on Home and in your account menu. The field in the header searches the open list, or everything where there is no list.',
+    summary: 'Home has DiDi and the main areas. On every other page the sidebar takes you to Home, My Work, Library, Boards, Tasks, Schedule, Meetings and Chat, with your pins below. My Work has three views: Projects, Others for your own files outside Projects, and All for both. People and Contacts are on Home. Organisation Settings are on Home and in your account menu. The field in the header searches the open list, or everything where there is no list.',
     pages: ['home', 'projects']
   },
   {
@@ -317,8 +317,8 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'ai_window',
     category: 'Search and AI',
-    title: 'The AI & Search window',
-    summary: 'Over Home the window floats. On other pages choose Ask or search at the bottom right, or press Ctrl+K (Cmd+K on a Mac) while you are not typing. The window then stands at the right, and you can go on working. A new conversation offers four ways to begin that fit the page. The arrows at the top right hide the panel and keep everything, also an answer that is being written. Your next question may refer to the one before, such as “When is it due?”. Resume conversation, under the field on Home, brings it back. The plus starts a new conversation. The name at the top left opens the earlier ones, where you can rename, pin and delete them. The three dots hold Search conversations, Full screen and Dock to side.',
+    title: 'The DiDi window',
+    summary: 'Over Home the window floats. On other pages choose Ask DiDi at the bottom right, or press Ctrl+K (Cmd+K on a Mac) while you are not typing. The window then stands at the right, and you can go on working. A new conversation offers four ways to begin that fit the page. The arrows at the top right hide the panel and keep everything, also an answer that is being written. Your next question may refer to the one before, such as “When is it due?”. Resume conversation, under the field on Home, brings it back. The plus starts a new conversation. The name at the top left opens the earlier ones, where you can rename, pin and delete them. The three dots hold Search conversations, Full screen and Dock to side.',
     pages: ['home', 'search']
   },
   {
@@ -415,7 +415,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     pages: ['org_settings'],
     category: 'Search and AI',
     title: 'See how much AI your studio used',
-    summary: 'Open Organisation Settings, Subscription & Billing. AI & Search shows how many questions AI answered this month for everyone in your Organisation. Trying the same question again counts once. Searches and failed requests are not counted.',
+    summary: 'Open Organisation Settings, Subscription & Billing. DiDi shows how many questions AI answered this month for everyone in your Organisation. Trying the same question again counts once. Searches and failed requests are not counted.',
     roles: ['owner', 'admin']
   },
   {
@@ -459,7 +459,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Finding your way',
     title: 'Desktop app and web differences',
     summary:
-      'Opening, renaming and moving files on your computer or NAS needs the Desktop app, and so does choosing Project or Library files for AI & Search. The web app shows the same Projects, Stages, Tasks, Chat and notes. Shortcuts use Alt on Windows and Option on a Mac (Ctrl or Cmd for copy, paste and search). In the Desktop app, Alt+Left and Alt+Right (Cmd+[ and Cmd+] on a Mac) go back and forward; browsers already do this. On phones and tablets, tap Menu for the workspace sidebar, press and hold a message or row for its actions, and use the move handles to rearrange panels.'
+      'Opening, renaming and moving files on your computer or NAS needs the Desktop app, and so does choosing Project or Library files for DiDi. The web app shows the same Projects, Stages, Tasks, Chat and notes. Shortcuts use Alt on Windows and Option on a Mac (Ctrl or Cmd for copy, paste and search). In the Desktop app, Alt+Left and Alt+Right (Cmd+[ and Cmd+] on a Mac) go back and forward; browsers already do this. On phones and tablets, tap Menu for the workspace sidebar, press and hold a message or row for its actions, and use the move handles to rearrange panels.'
   },
   {
     id: 'return_home',
@@ -584,7 +584,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Finding your way',
     title: 'Drop files from your computer',
     summary:
-      'Drop files from your computer onto an open Chat conversation or onto AI & Search. Only the files you drop are used. If they cannot be accepted, nothing is sent and a message explains why.'
+      'Drop files from your computer onto an open Chat conversation or onto DiDi. Only the files you drop are used. If they cannot be accepted, nothing is sent and a message explains why.'
   },
   {
     id: 'resize_sidebar',
@@ -651,7 +651,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Search and AI',
     title: 'Brief Me and What Needs Attention?',
     summary:
-      'Type either one in AI & Search. Brief Me lists what is due and planned today and in the next 7 days. What Needs Attention? lists overdue and upcoming Tasks, unassigned Tasks in a Project, and changes you have not sent. Both list current records by fixed rules. You can also type a reminder, for example "Remind me to call the client tomorrow at 5pm". Nothing is created until you save the form.'
+      'Type either one in DiDi. Brief Me lists what is due and planned today and in the next 7 days. What Needs Attention? lists overdue and upcoming Tasks, unassigned Tasks in a Project, and changes you have not sent. Both list current records by fixed rules. You can also type a reminder, for example "Remind me to call the client tomorrow at 5pm". Nothing is created until you save the form.'
   },
   {
     id: 'export_data',

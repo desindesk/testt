@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Input, Select, Tooltip } from 'antd';
 import { Button } from './Button';
+import { InlineRenameInput } from './InlineRenameInput';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -9,10 +10,11 @@ import {
   DeleteIcon,
   EditIcon,
   ExpandAllIcon,
+  More,
   MoveIcon,
   PlusIcon
 } from './Icons';
-import { ConfirmDialog, Dialog } from './Overlays';
+import { ConfirmDialog, Dialog, PopoverMenu } from './Overlays';
 
 export interface ManagedSectionNode {
   id: string;
@@ -93,6 +95,8 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
   const [creatingParentId, setCreatingParentId] = useState<string | null | undefined>(undefined);
   const [newName, setNewName] = useState('');
   const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [movingId, setMovingId] = useState<string | null>(null);
   const [removeTarget, setRemoveTarget] = useState<ManagedSectionNode | null>(null);
@@ -161,10 +165,63 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
         ];
       }
 
+      const handleDropOnRow = (target: ManagedSectionNode) => {
+        const sourceId = draggedId;
+        setDraggedId(null);
+        setDragOverId(null);
+        if (!sourceId || sourceId === target.id || working || busy) return;
+        const source = byId.get(sourceId);
+        if (!source) return;
+        if (source.parentId === target.parentId && onReorderSection) {
+          const fromIdx = siblings.findIndex((s) => s.id === source.id);
+          const toIdx = siblings.findIndex((s) => s.id === target.id);
+          if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+          const delta: -1 | 1 = toIdx > fromIdx ? 1 : -1;
+          const steps = Math.abs(toIdx - fromIdx);
+          void run(async () => {
+            for (let i = 0; i < steps; i++) {
+              await onReorderSection(source.id, delta);
+            }
+          });
+          return;
+        }
+        if (onReparentSection) {
+          const forbidden = descendantIds(childrenByParent, source.id);
+          forbidden.add(source.id);
+          const subH = subtreeHeight(childrenByParent, source.id);
+          if (!forbidden.has(target.id) && depthOf(byId, target.id) + subH <= maxDepth) {
+            void run(() => onReparentSection(source.id, target.id));
+          }
+        }
+      };
+
       return (
         <React.Fragment key={sec.id}>
           <div
             data-testid={`manage-section-row-${sec.id}`}
+            draggable={!isRenaming && !isMoving && !working && !busy && Boolean(onReorderSection || onReparentSection)}
+            onDragStart={(e) => {
+              setDraggedId(sec.id);
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', sec.id);
+            }}
+            onDragOver={(e) => {
+              if (!draggedId || draggedId === sec.id) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (dragOverId !== sec.id) setDragOverId(sec.id);
+            }}
+            onDragLeave={() => {
+              if (dragOverId === sec.id) setDragOverId(null);
+            }}
+            onDragEnd={() => {
+              setDraggedId(null);
+              setDragOverId(null);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              handleDropOnRow(sec);
+            }}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -172,9 +229,12 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
               gap: 8,
               padding: '6px 10px',
               marginInlineStart: (depth - 1) * 18,
-              border: '1px solid var(--cw-border-subtle)',
+              border: `1px solid ${dragOverId === sec.id ? 'var(--cw-selection)' : 'var(--cw-border-subtle)'}`,
               borderRadius: 'var(--cw-radius-md)',
-              background: depth === 1 ? 'var(--cw-bg-surface)' : 'var(--cw-bg-subtle)'
+              background: depth === 1 ? 'var(--cw-group-header-bg, var(--cw-bg-subtle))' : 'var(--cw-bg-surface)',
+              cursor: !isRenaming && !isMoving && (onReorderSection || onReparentSection) ? 'grab' : 'default',
+              opacity: draggedId === sec.id ? 0.55 : 1,
+              transition: 'background var(--cw-duration-hover) var(--cw-ease-standard), border-color var(--cw-duration-hover) var(--cw-ease-standard)'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: 1 }}>
@@ -190,40 +250,16 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
               ) : (
                 <span style={{ width: 20, flexShrink: 0 }} aria-hidden="true" />
               )}
-              {isRenaming ? (
-                <form
-                  style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const trimmed = renameValue.trim();
-                    if (!trimmed || !onRenameSection) return;
-                    void run(async () => {
-                      await onRenameSection(sec.id, trimmed);
-                      setRenamingId(null);
-                    });
+              {isRenaming && onRenameSection ? (
+                <InlineRenameInput
+                  value={sec.name}
+                  ariaLabel={`Rename ${sec.name}`}
+                  onCommit={async (nextName) => {
+                    await run(() => onRenameSection(sec.id, nextName));
+                    setRenamingId(null);
                   }}
-                >
-                  <Input
-                    size="small"
-                    autoFocus
-                    aria-label={`Rename ${sec.name}`}
-                    value={renameValue}
-                    maxLength={120}
-                    onChange={(e) => setRenameValue(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Escape') {
-                        e.stopPropagation();
-                        setRenamingId(null);
-                      }
-                    }}
-                  />
-                  <Button size="row" variant="primary" type="submit" disabled={!renameValue.trim() || working || busy}>
-                    Save
-                  </Button>
-                  <Button size="row" variant="secondary" onClick={() => setRenamingId(null)}>
-                    Cancel
-                  </Button>
-                </form>
+                  onCancel={() => setRenamingId(null)}
+                />
               ) : isMoving && onReparentSection ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
                   <span style={{ fontWeight: depth === 1 ? 600 : 500, whiteSpace: 'nowrap' }}>{sec.name}</span>
@@ -248,6 +284,9 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
               ) : (
                 <span
                   style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
                     fontWeight: depth === 1 ? 600 : 500,
                     fontSize: depth === 1 ? 13 : 12.5,
                     color: 'var(--cw-text-primary)',
@@ -256,9 +295,10 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
                     whiteSpace: 'nowrap'
                   }}
                 >
-                  {sec.name}
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{sec.name}</span>
+                  {depth > 1 ? <span className="cw-subgroup-tag">Subgroup</span> : null}
                   {typeof sec.itemCount === 'number' && sec.itemCount > 0 ? (
-                    <span className="cw-quiet" style={{ marginInlineStart: 6, fontWeight: 400 }}>
+                    <span className="cw-quiet" style={{ fontWeight: 400 }}>
                       ({sec.itemCount})
                     </span>
                   ) : null}
@@ -269,12 +309,12 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
             {!isRenaming && !isMoving ? (
               <div style={{ display: 'inline-flex', gap: 2, flexShrink: 0 }}>
                 {canAddSub ? (
-                  <Tooltip title="Add Subsection">
+                  <Tooltip title="Add Subgroup">
                     <Button
                       size="row"
                       variant="ghost"
                       disabled={working || busy}
-                      aria-label={`Add Subsection to ${sec.name}`}
+                      aria-label={`Add Subgroup to ${sec.name}`}
                       onClick={() => {
                         setNewName('');
                         setCreatingParentId(sec.id);
@@ -328,35 +368,36 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
                     </Button>
                   </Tooltip>
                 ) : null}
-                {onRenameSection ? (
-                  <Tooltip title="Rename Section">
-                    <Button
-                      size="row"
-                      variant="ghost"
-                      disabled={working || busy}
-                      aria-label={`Rename ${sec.name}`}
-                      onClick={() => {
-                        setRenameValue(sec.name);
-                        setRenamingId(sec.id);
-                      }}
-                    >
-                      <EditIcon size={13} />
-                    </Button>
-                  </Tooltip>
-                ) : null}
-                {onRemoveSection ? (
-                  <Tooltip title="Remove this Section while preserving its contents">
-                    <Button
-                      size="row"
-                      variant="ghost"
-                      danger
-                      disabled={working || busy}
-                      aria-label={`Remove ${sec.name}`}
-                      onClick={() => setRemoveTarget(sec)}
-                    >
-                      <DeleteIcon size={13} />
-                    </Button>
-                  </Tooltip>
+                {onRenameSection || onRemoveSection ? (
+                  <PopoverMenu
+                    triggerLabel={<More size={14} />}
+                    triggerVariant="ghost"
+                    inRow
+                    disabled={working || busy}
+                    ariaLabel={`Actions for ${sec.name}`}
+                    items={[
+                      ...(onRenameSection
+                        ? [{
+                            id: 'rename',
+                            label: 'Rename',
+                            icon: <EditIcon size={14} />,
+                            onSelect: () => {
+                              setRenameValue(sec.name);
+                              setRenamingId(sec.id);
+                            }
+                          }]
+                        : []),
+                      ...(onRemoveSection
+                        ? [{
+                            id: 'remove',
+                            label: depth > 1 ? 'Delete Subgroup' : 'Delete Group',
+                            icon: <DeleteIcon size={14} />,
+                            danger: true,
+                            onSelect: () => setRemoveTarget(sec)
+                          }]
+                        : [])
+                    ]}
+                  />
                 ) : null}
               </div>
             ) : null}
@@ -374,7 +415,7 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
       <Dialog
         open={open}
         title="Manage Groups"
-        description={`Organise, rename, reorder or remove Sections. Removing a Section always preserves its ${itemNoun} and Subsections.`}
+        description={`Organise, rename, reorder or remove Groups. Removing a Group always preserves its ${itemNoun} and Sub groups.`}
         onClose={() => {
           setCreatingParentId(undefined);
           setRenamingId(null);
@@ -385,8 +426,8 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
         <div data-testid="manage-sections-dialog" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span className="cw-quiet">
-              {roots.length} {roots.length === 1 ? 'Section' : 'Sections'}
-              {sections.length > roots.length ? ` · ${sections.length - roots.length} Subsections` : ''}
+              {roots.length} {roots.length === 1 ? 'Group' : 'Groups'}
+              {sections.length > roots.length ? ` · ${sections.length - roots.length} ${sections.length - roots.length === 1 ? 'Subgroup' : 'Subgroups'}` : ''}
             </span>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               {parentIdsWithChildren.length > 0 ? (
@@ -395,7 +436,7 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
                     <Button
                       size="row"
                       variant="ghost"
-                      aria-label="Expand All Sections"
+                      aria-label="Expand All Groups"
                       onClick={() => setCollapsed(new Set())}
                     >
                       <ExpandAllIcon size={13} />
@@ -405,7 +446,7 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
                     <Button
                       size="row"
                       variant="ghost"
-                      aria-label="Collapse All Sections"
+                      aria-label="Collapse All Groups"
                       onClick={() => setCollapsed(new Set(parentIdsWithChildren))}
                     >
                       <CollapseAllIcon size={13} />
@@ -453,12 +494,12 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
               }}
             >
               <label style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--cw-text-primary)' }}>
-                {creatingParent ? `Add Subsection in “${creatingParent.name}”` : 'New Section name'}
+                {creatingParent ? `Add Subgroup in “${creatingParent.name}”` : 'New Group name'}
               </label>
               <div style={{ display: 'flex', gap: 6 }}>
                 <Input
                   autoFocus
-                  placeholder={creatingParent ? 'Subsection name' : 'Section name'}
+                  placeholder={creatingParent ? 'Subgroup name' : 'Group name'}
                   value={newName}
                   maxLength={120}
                   onChange={(e) => setNewName(e.target.value)}
@@ -475,7 +516,7 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
 
           {roots.length === 0 ? (
             <p className="cw-note" style={{ margin: 0 }}>
-              No Sections yet. Add a Section to organise {itemNoun}.
+              No Groups yet. Add a Group to organise {itemNoun}.
             </p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 340, overflowY: 'auto' }}>
@@ -493,8 +534,8 @@ export const ManageSectionsDialog: React.FC<ManageSectionsDialogProps> = ({
 
       <ConfirmDialog
         open={removeTarget !== null}
-        title={removeTarget ? `Remove “${removeTarget.name}” Section?` : 'Remove Section?'}
-        consequence={`This Section will be removed. Its ${itemNoun} and any Subsections will be moved to the parent location. No original files will be deleted.`}
+        title={removeTarget ? `Remove “${removeTarget.name}” Group?` : 'Remove Group?'}
+        consequence={`This Group will be removed. Its ${itemNoun} and any Subgroups will be moved to the parent location. No original files will be deleted.`}
         confirmLabel="Confirm"
         destructive
         onCancel={() => setRemoveTarget(null)}

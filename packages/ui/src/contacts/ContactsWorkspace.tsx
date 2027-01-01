@@ -14,7 +14,7 @@ import {
 import { Button } from '../components/Button';
 import { ListStatus, type ListLoadState } from '../components/Loading';
 import { StatusPill } from '../components/InputsAndPills';
-import { ConfirmDialog, PopoverMenu } from '../components/Overlays';
+import { ConfirmDialog, ContextMenu, isEditableContextTarget, PopoverMenu, triggerUniversalRefresh } from '../components/Overlays';
 import { EmptyState } from '../components/DesignSystemPrimitives';
 import { CopyIcon } from '../components/Icons';
 import { Facts } from '../components/StructureAndForms';
@@ -386,8 +386,34 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
 
   useProvideHeaderSearch(open ? null : { label: activeTab === 'people' ? 'Search people' : 'Search Companies', testId: 'contacts-search', value: searchQuery, onChange: setSearchQuery });
 
+  const [workspaceMenu, setWorkspaceMenu] = useState<{ x: number; y: number } | null>(null);
+
   return (
-    <div data-testid="org-contacts-workspace" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+    <div
+      data-testid="org-contacts-workspace"
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', flex: 1 }}
+      onContextMenu={(event) => {
+        if (event.defaultPrevented || isEditableContextTarget(event.target)) return;
+        if (event.target instanceof Element && event.target.closest('button, a, [data-row], [role="listitem"]')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setWorkspaceMenu({ x: event.clientX, y: event.clientY });
+      }}
+    >
+      <ContextMenu
+        open={Boolean(workspaceMenu)}
+        x={workspaceMenu?.x ?? 0}
+        y={workspaceMenu?.y ?? 0}
+        ariaLabel="Contacts workspace actions"
+        onClose={() => setWorkspaceMenu(null)}
+        items={[
+          ...(canMutate && !open ? [
+            { id: 'contacts-ctx-person', group: 'create', label: 'Add Person', onSelect: () => { setWorkspaceMenu(null); openAddPerson(); } },
+            { id: 'contacts-ctx-company', group: 'create', label: 'Add Company', onSelect: () => { setWorkspaceMenu(null); openAddCompany(); } }
+          ] : []),
+          { id: 'contacts-ctx-refresh', group: 'refresh', label: 'Refresh', hint: 'F5', onSelect: () => { setWorkspaceMenu(null); triggerUniversalRefresh(); } }
+        ]}
+      />
       {/* An open Contact has the page to itself. The path and Back lead to the list. */}
       {open ? null : (
         <PageHead title="Contacts" about="contacts"

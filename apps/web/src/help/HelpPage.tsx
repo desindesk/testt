@@ -72,9 +72,9 @@ export const HelpPage: React.FC<{
           {guideDisabled ? null : <Button data-testid="help-restart-guide" onClick={onRestartGuide}>Restart the guide</Button>}
         </>} />
       {shown.length === 0 ? (
-        <EmptyState title="No topic matches" description={onAsk ? 'Try another word, or ask AI & Search. It knows how Creative Work OS works.' : 'Try another word, or look through all topics.'} action={(
+        <EmptyState title="No topic matches" description={onAsk ? 'Try another word, or ask DiDi. It knows how Creative Work OS works.' : 'Try another word, or look through all topics.'} action={(
           <span style={{ display: 'inline-flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
-            {onAsk && needle ? <Button variant="primary" data-testid="help-ask" onClick={() => onAsk(query.trim())}>Ask AI & Search</Button> : null}
+            {onAsk && needle ? <Button variant="primary" data-testid="help-ask" onClick={() => onAsk(query.trim())}>Ask DiDi</Button> : null}
             <Button onClick={() => { setQuery(''); onOpen(); }}>All topics</Button>
           </span>
         )} />

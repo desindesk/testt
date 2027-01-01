@@ -42,7 +42,7 @@ export const PageHead: React.FC<{
   children
 }) => {
   const Title = level === 1 ? 'h1' : 'h2';
-  const hasRowTwo = Boolean(children) || Boolean(secondaryTools);
+  const hasRowTwo = Boolean(children);
   return (
     <div className="cw-page-head">
       <div className="cw-page-name">
@@ -55,10 +55,15 @@ export const PageHead: React.FC<{
         {about ? <p className="cw-page-about">{ABOUT[about].text}</p> : null}
         {note ? <p data-testid={noteTestId}>{note}</p> : null}
       </div>
-      {!hasRowTwo && tools ? <div className="cw-page-tools" role={toolsLabel ? 'toolbar' : undefined} aria-label={toolsLabel} data-testid={toolsTestId}>{tools}</div> : null}
+      {!hasRowTwo && (tools || secondaryTools) ? (
+        <div className="cw-page-tools" role="toolbar" aria-label={toolsLabel ?? secondaryToolsLabel ?? 'Page tools'} data-testid={toolsTestId ?? secondaryToolsTestId}>
+          {tools}
+          {secondaryTools}
+        </div>
+      ) : null}
       {hasRowTwo ? (
         <div className="cw-page-parts">
-          {children ? <div className="cw-page-parts-left">{children}</div> : null}
+          <div className="cw-page-parts-left">{children}</div>
           {tools || secondaryTools ? (
             <div
               className="cw-page-secondary-tools cw-page-tools"

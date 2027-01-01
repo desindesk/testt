@@ -1,12 +1,40 @@
+import type { ResolvedMotionPreference } from './motionPreferences';
+
 /**
- * Creative Work OS — Universal Motion Design System Tokens
+ * Creative Work OS — Permanent Universal Motion Design System Tokens
  *
- * Centralised durations, easing curves, and CSS variable bridge for every
- * interaction across Web, Desktop (Electron), and Mobile runtimes.
+ * Centralised 9-tier semantic duration scale, action-specific durations,
+ * easing curves, Ant Design 6.7.4 motion bridge, and CSS custom property
+ * generator for Web, Desktop (Electron), and Mobile runtimes.
  *
- * All values honour `prefers-reduced-motion: reduce` (collapsing durations to 0ms)
- * and keep Ant Design 6.7.4 motion tokens synchronised.
+ * All values honour OS `prefers-reduced-motion: reduce`, user motion modes
+ * (Follow System / Standard / Enhanced / Reduced / Off), animation speed
+ * multipliers (0.8x / 1.0x / 1.25x), and category toggles.
  */
+
+/** Canonical 9-tier semantic duration scale (ms). */
+export const MOTION_SCALE = {
+  /** Disabled / immediate state transition. */
+  instant: 0,
+  /** Immediate tactile micro-interaction feedback. */
+  micro: 80,
+  /** Hover, press, selection. */
+  fast: 100,
+  /** Menus, tooltips, inline changes. */
+  quick: 150,
+  /** Creation, removal, expansion. */
+  standard: 200,
+  /** Reordering, movement, restoration. */
+  spatial: 250,
+  /** Drawers and complex layout changes. */
+  slow: 300,
+  /** Selected larger transitions. */
+  extended: 400,
+  /** Temporary visual emphasis for newly created/restored items. */
+  highlight: 750,
+} as const;
+
+export type MotionScaleKey = keyof typeof MOTION_SCALE;
 
 export const MOTION_DURATIONS = {
   /** Tactile press feedback on buttons, pills, and interactive rows. */
@@ -44,16 +72,18 @@ export const MOTION_DURATIONS = {
 export type MotionDurationKey = keyof typeof MOTION_DURATIONS;
 
 export const MOTION_EASINGS = {
-  /** Balanced ease for most UI transitions (hover, tabs, layout). */
+  /** Balanced ease-in-out for layout changes, tabs, and hover transitions. */
   standard: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
-  /** Deceleration curve for entering elements (modals, pages, new items). */
+  /** Ease-out deceleration curve for entering elements (modals, pages, new items). */
   decelerate: 'cubic-bezier(0.16, 1, 0.3, 1)',
-  /** Acceleration curve for exiting elements (delete, archive, close). */
+  /** Ease-in acceleration curve for exiting elements (delete, archive, close). */
   accelerate: 'cubic-bezier(0.4, 0, 1, 1)',
   /** Emphasised curve for deliberate spatial moves (sidebar, drawers, reorder). */
   emphasized: 'cubic-bezier(0.22, 1, 0.36, 1)',
-  /** Subtle spring-like settle for checkmarks, pins, and toggles (no excessive bounce). */
+  /** Controlled non-bouncy settle for checkmarks, pins, and toggles. */
   settle: 'cubic-bezier(0.34, 1.35, 0.64, 1)',
+  /** Linear curve for continuous determinate/indeterminate progress. */
+  linear: 'linear',
 } as const;
 
 export type MotionEasingKey = keyof typeof MOTION_EASINGS;
@@ -68,33 +98,75 @@ export const ANTD_MOTION_TOKENS = {
   motionEaseOutCirc: MOTION_EASINGS.emphasized,
 } as const;
 
+function scaleDuration(baseMs: number, multiplier: number, enabled = true): number {
+  if (!enabled || multiplier <= 0 || baseMs <= 0) return 0;
+  return Math.max(0, Math.round(baseMs * multiplier));
+}
+
+/** Builds synchronized Ant Design 6.7.4 motion tokens respecting speed and reduced-motion preferences. */
+export function buildAntdMotionTokens(resolved?: ResolvedMotionPreference) {
+  const mult = resolved ? resolved.speedMultiplier : 1;
+  const hoverOn = resolved ? resolved.categories.hoverAndPress : true;
+  const pageOn = resolved ? resolved.categories.pageAndLayout : true;
+  return {
+    motionDurationFast: `${scaleDuration(MOTION_DURATIONS.hover, mult, hoverOn)}ms`,
+    motionDurationMid: `${scaleDuration(MOTION_DURATIONS.popover, mult, pageOn)}ms`,
+    motionDurationSlow: `${scaleDuration(MOTION_DURATIONS.modal, mult, pageOn)}ms`,
+    motionEaseOut: MOTION_EASINGS.decelerate,
+    motionEaseInOut: MOTION_EASINGS.standard,
+    motionEaseOutCirc: MOTION_EASINGS.emphasized,
+  };
+}
+
 /**
  * Builds `:root` CSS custom properties for the universal motion system.
- * When `reducedMotion` is true, every duration resolves to `0ms` while keeping
- * state transitions immediate and accessible.
+ * When `reducedMotion` is true (or mode is `off`), every duration resolves to `0ms`
+ * while keeping state transitions immediate and accessible.
  */
-export function buildMotionCssVariables(reducedMotion: boolean): Record<string, string> {
-  const ms = (value: number) => (reducedMotion ? '0ms' : `${value}ms`);
+export function buildMotionCssVariables(
+  reducedMotion: boolean,
+  resolved?: ResolvedMotionPreference
+): Record<string, string> {
+  const mult = reducedMotion ? 0 : (resolved?.speedMultiplier ?? 1);
+  const cats = resolved?.categories;
+  const hoverOn = cats ? cats.hoverAndPress : true;
+  const pageOn = cats ? cats.pageAndLayout : true;
+  const crudOn = cats ? cats.createAndRemove : true;
+  const notifyOn = cats ? cats.notifications : true;
+
+  const ms = (value: number, enabled = true) => `${scaleDuration(value, mult, enabled)}ms`;
+
   return {
-    '--cw-motion-press': ms(MOTION_DURATIONS.press),
-    '--cw-motion-hover': ms(MOTION_DURATIONS.hover),
-    '--cw-motion-toggle': ms(MOTION_DURATIONS.toggle),
-    '--cw-motion-tooltip': ms(MOTION_DURATIONS.tooltip),
-    '--cw-motion-dropdown': ms(MOTION_DURATIONS.dropdown),
-    '--cw-motion-popover': ms(MOTION_DURATIONS.popover),
-    '--cw-motion-tab': ms(MOTION_DURATIONS.tab),
-    '--cw-motion-page': ms(MOTION_DURATIONS.page),
-    '--cw-motion-sidebar': ms(MOTION_DURATIONS.sidebar),
-    '--cw-motion-modal': ms(MOTION_DURATIONS.modal),
-    '--cw-motion-delete': ms(MOTION_DURATIONS.delete),
-    '--cw-motion-create': ms(MOTION_DURATIONS.create),
-    '--cw-motion-archive': ms(MOTION_DURATIONS.archive),
-    '--cw-motion-restore': ms(MOTION_DURATIONS.restore),
-    '--cw-motion-success': ms(MOTION_DURATIONS.success),
+    /* 9-tier semantic scale */
+    '--cw-motion-instant': '0ms',
+    '--cw-motion-micro': ms(MOTION_SCALE.micro, hoverOn),
+    '--cw-motion-quick': ms(MOTION_SCALE.quick, hoverOn),
+    '--cw-motion-standard': ms(MOTION_SCALE.standard, crudOn),
+    '--cw-motion-spatial': ms(MOTION_SCALE.spatial, pageOn),
+    '--cw-motion-slow': ms(MOTION_SCALE.slow, pageOn),
+    '--cw-motion-extended': ms(MOTION_SCALE.extended, pageOn),
+    '--cw-motion-highlight': ms(MOTION_SCALE.highlight, crudOn),
+    /* Action-specific durations */
+    '--cw-motion-press': ms(MOTION_DURATIONS.press, hoverOn),
+    '--cw-motion-hover': ms(MOTION_DURATIONS.hover, hoverOn),
+    '--cw-duration-hover': ms(MOTION_DURATIONS.hover, hoverOn),
+    '--cw-motion-toggle': ms(MOTION_DURATIONS.toggle, hoverOn),
+    '--cw-motion-tooltip': ms(MOTION_DURATIONS.tooltip, hoverOn),
+    '--cw-motion-dropdown': ms(MOTION_DURATIONS.dropdown, pageOn),
+    '--cw-motion-popover': ms(MOTION_DURATIONS.popover, pageOn),
+    '--cw-motion-tab': ms(MOTION_DURATIONS.tab, pageOn),
+    '--cw-motion-page': ms(MOTION_DURATIONS.page, pageOn),
+    '--cw-motion-sidebar': ms(MOTION_DURATIONS.sidebar, pageOn),
+    '--cw-motion-modal': ms(MOTION_DURATIONS.modal, pageOn),
+    '--cw-motion-delete': ms(MOTION_DURATIONS.delete, crudOn),
+    '--cw-motion-create': ms(MOTION_DURATIONS.create, crudOn),
+    '--cw-motion-archive': ms(MOTION_DURATIONS.archive, crudOn),
+    '--cw-motion-restore': ms(MOTION_DURATIONS.restore, crudOn),
+    '--cw-motion-success': ms(MOTION_DURATIONS.success, notifyOn),
     /* Legacy 3-tier aliases kept in sync so existing CSS rules upgrade automatically. */
-    '--cw-motion-fast': ms(MOTION_DURATIONS.hover),
-    '--cw-motion-base': ms(MOTION_DURATIONS.popover),
-    '--cw-motion-panel': ms(MOTION_DURATIONS.modal),
+    '--cw-motion-fast': ms(MOTION_DURATIONS.hover, hoverOn),
+    '--cw-motion-base': ms(MOTION_DURATIONS.popover, pageOn),
+    '--cw-motion-panel': ms(MOTION_DURATIONS.modal, pageOn),
     /* Easing curves */
     '--cw-ease': MOTION_EASINGS.standard,
     '--cw-ease-standard': MOTION_EASINGS.standard,
@@ -102,5 +174,6 @@ export function buildMotionCssVariables(reducedMotion: boolean): Record<string, 
     '--cw-ease-accelerate': MOTION_EASINGS.accelerate,
     '--cw-ease-emphasized': MOTION_EASINGS.emphasized,
     '--cw-ease-settle': MOTION_EASINGS.settle,
+    '--cw-ease-linear': MOTION_EASINGS.linear,
   };
 }

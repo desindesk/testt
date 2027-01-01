@@ -4,15 +4,20 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CollapseTransition,
+  DEFAULT_MOTION_PREFERENCE,
   DesignSystemProvider,
   MOTION_DURATIONS,
   MOTION_EASINGS,
+  MOTION_SCALE,
   MotionItem,
+  MotionPreferenceToggle,
   PageTransition,
   SavedIndicator,
   ToastHost,
+  buildAntdMotionTokens,
   buildMotionCssVariables,
   hideToast,
+  resolveMotionPreference,
   showToast,
   useRecordMotion,
 } from '@cwos/ui';
@@ -203,5 +208,66 @@ describe('Universal Motion Design System', () => {
       showToast('Could not save changes');
     });
     expect(screen.getByTestId('toast').dataset.tone).toBe('error');
+  });
+
+  it('scales 9-tier semantic tokens and Ant Design motion tokens by speed and category toggles', () => {
+    expect(MOTION_SCALE.instant).toBe(0);
+    expect(MOTION_SCALE.micro).toBe(80);
+    expect(MOTION_SCALE.standard).toBe(200);
+    expect(MOTION_SCALE.highlight).toBeGreaterThanOrEqual(600);
+
+    const fastResolved = resolveMotionPreference(
+      { ...DEFAULT_MOTION_PREFERENCE, mode: 'standard', speed: 'fast' },
+      false
+    );
+    expect(fastResolved.speedMultiplier).toBe(0.8);
+    const fastVars = buildMotionCssVariables(false, fastResolved);
+    expect(fastVars['--cw-motion-standard']).toBe('160ms');
+    expect(buildAntdMotionTokens(fastResolved).motionDurationFast).toBe(`${Math.round(MOTION_DURATIONS.hover * 0.8)}ms`);
+
+    const relaxedResolved = resolveMotionPreference(
+      { ...DEFAULT_MOTION_PREFERENCE, mode: 'enhanced', speed: 'relaxed' },
+      true
+    );
+    expect(relaxedResolved.effectiveMode).toBe('enhanced');
+    expect(relaxedResolved.speedMultiplier).toBe(1.25);
+
+    const systemReduced = resolveMotionPreference(
+      { ...DEFAULT_MOTION_PREFERENCE, mode: 'system', speed: 'normal' },
+      true
+    );
+    expect(systemReduced.effectiveMode).toBe('reduced');
+    expect(systemReduced.reducedMotion).toBe(true);
+    expect(buildMotionCssVariables(true, systemReduced)['--cw-motion-spatial']).toBe('0ms');
+
+    const noHover = resolveMotionPreference(
+      {
+        ...DEFAULT_MOTION_PREFERENCE,
+        mode: 'standard',
+        categories: { ...DEFAULT_MOTION_PREFERENCE.categories, hoverAndPress: false },
+      },
+      false
+    );
+    const noHoverVars = buildMotionCssVariables(false, noHover);
+    expect(noHoverVars['--cw-motion-hover']).toBe('0ms');
+    expect(noHoverVars['--cw-motion-page']).toBe(`${MOTION_DURATIONS.page}ms`);
+  });
+
+  it('renders Motion & Effects preferences UI and updates document motion attributes live', () => {
+    window.localStorage.clear();
+    render(
+      <DesignSystemProvider appearance="light">
+        <MotionPreferenceToggle />
+      </DesignSystemProvider>
+    );
+    expect(screen.getByTestId('motion-effects-settings')).toBeTruthy();
+    expect(document.documentElement.dataset.cwosMotionMode).toBe('standard');
+
+    fireEvent.click(screen.getByTestId('profile-reduced-motion-toggle'));
+    expect(document.documentElement.dataset.cwosMotionMode).toBe('reduced');
+    expect(document.documentElement.dataset.reducedMotion).toBe('true');
+
+    fireEvent.click(screen.getByTestId('motion-reset-btn'));
+    expect(document.documentElement.dataset.cwosMotionMode).toBe('standard');
   });
 });

@@ -12,7 +12,7 @@ const place = (kind: React.ComponentProps<typeof DestinationIcon>['kind']): Icon
 
 /** What each page and tab is for, in one place: the card on hover, the line on a phone and the icon of a tab all come from here. */
 const PAGES = {
-  home: { icon: place('home'), title: 'Home', text: 'Ask or search, and your shortcuts to the main places.', command: 'goHome' },
+  home: { icon: place('home'), title: 'Home', text: 'Ask DiDi, and your shortcuts to the main places.', command: 'goHome' },
   my_work: { icon: place('my_work'), title: 'My Work', text: 'Your Projects, and your own files and folders.', command: 'goMyWork' },
   projects: { icon: ProjectTileIcon, title: 'Projects', text: 'Your studio’s Projects, with their files, folders, and teams.', command: 'goProjects' },
   others: { icon: FolderIcon, title: 'Others', text: 'Your own files and folders, outside Projects. Only you see them here.' },

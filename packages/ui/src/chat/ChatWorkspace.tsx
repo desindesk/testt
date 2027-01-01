@@ -8,7 +8,7 @@ import {
 import { Button } from '../components/Button';
 import { ArchiveIcon, ArrowLeft, ChatIcon, GroupIcon, LinkIcon, PinnedIcon, PlusIcon, ProjectTileIcon, ReplyIcon } from '../components/Icons';
 import { ListStatus, LoadingRows } from '../components/Loading';
-import { ConfirmDialog, ContextMenu, contextMenuKeyboardAnchor, PopoverMenu, type MenuItem } from '../components/Overlays';
+import { ConfirmDialog, ContextMenu, contextMenuKeyboardAnchor, isEditableContextTarget, PopoverMenu, triggerUniversalRefresh, type MenuItem } from '../components/Overlays';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
 import { CreatePanel, type TaskCreateInput } from '../tasks/TasksWorkspace';
@@ -97,6 +97,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error' | 'offline'>('loading');
   const [filter, setFilter] = useState<ChatFilter>('all');
+  const [chatAreaMenu, setChatAreaMenu] = useState<{ x: number; y: number } | null>(null);
   const [archived, setArchived] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ conversations: ChatConversation[]; messages: ChatSearchResult[] } | null>(null);
@@ -302,7 +303,34 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
   );
 
   return (
-    <div className="cw-chat" data-testid="chat-workspace" data-view={narrow ? (open ? 'conversation' : 'list') : 'split'}>
+    <div
+      className="cw-chat"
+      data-testid="chat-workspace"
+      data-view={narrow ? (open ? 'conversation' : 'list') : 'split'}
+      onContextMenu={(event) => {
+        if (event.defaultPrevented || isEditableContextTarget(event.target)) return;
+        if (event.target instanceof Element && event.target.closest('button, a, [role="menuitem"], .cw-chat-row, .cw-chat-message')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setChatAreaMenu({ x: event.clientX, y: event.clientY });
+      }}
+    >
+      <ContextMenu
+        open={Boolean(chatAreaMenu)}
+        x={chatAreaMenu?.x ?? 0}
+        y={chatAreaMenu?.y ?? 0}
+        ariaLabel="Chat workspace actions"
+        onClose={() => setChatAreaMenu(null)}
+        items={[
+          ...(canStart ? [
+            { id: 'chat-ctx-new', group: 'create', label: 'New Conversation', icon: <PlusIcon size={14} />, onSelect: () => { setChatAreaMenu(null); setCreatingKind('direct'); } },
+            { id: 'chat-ctx-group', group: 'create', label: 'New Group Chat', icon: <GroupIcon size={14} />, onSelect: () => { setChatAreaMenu(null); setCreatingKind('group'); } }
+          ] : []),
+          { id: 'chat-ctx-search', group: 'nav', label: 'Search Conversations', onSelect: () => { setChatAreaMenu(null); searchInput.current?.focus(); } },
+          { id: 'chat-ctx-archived', group: 'nav', label: archived ? 'All Chats' : 'Archived Chats', icon: <ArchiveIcon size={14} />, onSelect: () => { setChatAreaMenu(null); showArchived(!archived); } },
+          { id: 'chat-ctx-refresh', group: 'refresh', label: 'Refresh', hint: 'F5', onSelect: () => { setChatAreaMenu(null); triggerUniversalRefresh(() => void load()); } }
+        ]}
+      />
       <aside className="cw-chat-list" aria-label="Conversations">
         <header>
           {archived ? (

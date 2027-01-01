@@ -14,6 +14,7 @@ import {
   sortBoards
 } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { InlineRenameInput } from '../components/InlineRenameInput';
 import { formatDate } from '../components/dateTime';
 import {
   ContactsOutlinedIcon, EditIcon, ExternalSquare, FileIcon, FileTextOutlinedIcon, FolderIcon, HelpIcon, MeetingsIcon,
@@ -495,7 +496,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
           });
         }
       } catch (err) {
-        setErrorBanner(err instanceof Error ? err.message : 'Unable to remove section');
+        setErrorBanner(err instanceof Error ? err.message : 'Unable to remove group');
       }
     };
 
@@ -781,7 +782,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                 <PopoverMenu
                   triggerLabel="⋯"
                   triggerTestId="board-manage-sections"
-                  ariaLabel="Board section actions"
+                  ariaLabel="Board group actions"
                   items={[
                     {
                       id: 'manage-sections',
@@ -961,8 +962,8 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
             <Input
               autoFocus
               data-testid="new-section-name-input"
-              aria-label="New section name"
-              placeholder="Section name"
+              aria-label="New group name"
+              placeholder="Group name"
               value={newSectionName}
               onChange={(e) => setNewSectionName(e.target.value)}
               onBlur={() => {
@@ -1027,27 +1028,17 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: sec.isCollapsed ? 0 : '10px' }}>
                   {renamingSectionId === sec.id ? (
-                    <form
-                      onSubmit={async (e) => {
-                        e.preventDefault();
-                        const trimmed = renameSectionDraft.trim();
-                        if (trimmed && trimmed !== sec.name) {
-                          await onUpdateSection(board.id, sec.id, { name: trimmed });
-                        }
-                        setRenamingSectionId(null);
-                      }}
-                      style={{ display: 'flex', gap: '6px', flex: 1 }}
-                    >
-                      <Input
-                        autoFocus
-                        aria-label="Rename section"
-                        value={renameSectionDraft}
-                        onChange={(e) => setRenameSectionDraft(e.target.value)}
-                        style={{ flex: 1, fontSize: '13px' }}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <InlineRenameInput
+                        value={sec.name}
+                        ariaLabel="Rename group"
+                        onCommit={async (nextName) => {
+                          await onUpdateSection(board.id, sec.id, { name: nextName });
+                          setRenamingSectionId(null);
+                        }}
+                        onCancel={() => setRenamingSectionId(null)}
                       />
-                      <Button type="submit" variant="primary">Save</Button>
-                      <Button type="button" variant="ghost" onClick={() => setRenamingSectionId(null)}>Cancel</Button>
-                    </form>
+                    </div>
                   ) : (
                     <AntButton style={{ justifyContent: 'flex-start', textAlign: 'start' }} type="text" onClick={() => void onUpdateSection(board.id, sec.id, { isCollapsed: !sec.isCollapsed })}>
                       {sec.isCollapsed ? '▸' : '▾'} {sec.name}
@@ -1061,7 +1052,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                       </Button>
                       <Button
                         variant="ghost"
-                        aria-label={`Section actions for ${sec.name}`}
+                        aria-label={`Group actions for ${sec.name}`}
                         onClick={() => setSectionMenuId((cur) => (cur === sec.id ? null : sec.id))}
                       >
                         ⋯
@@ -1122,7 +1113,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                             variant="ghost"
                             onClick={() => void handleRemoveSectionWithUndo(sec)}
                           >
-                            Remove Section
+                            Remove Group
                           </Button>
                         </div>
                       ) : null}
@@ -1545,27 +1536,17 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
               }}
             >
               {renamingBoardId === b.id ? (
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const trimmed = renameBoardDraft.trim();
-                    if (trimmed && trimmed !== b.name) {
-                      await onUpdateBoard(b.id, { name: trimmed, expectedRevision: b.rowRevision });
-                    }
-                    setRenamingBoardId(null);
-                  }}
-                  style={{ display: 'flex', gap: '6px', flex: 1 }}
-                >
-                  <Input
-                    autoFocus
-                    aria-label="Rename board"
-                    value={renameBoardDraft}
-                    onChange={(e) => setRenameBoardDraft(e.target.value)}
-                    style={{ flex: 1, fontSize: '13px' }}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <InlineRenameInput
+                    value={b.name}
+                    ariaLabel="Rename board"
+                    onCommit={async (nextName) => {
+                      await onUpdateBoard(b.id, { name: nextName, expectedRevision: b.rowRevision });
+                      setRenamingBoardId(null);
+                    }}
+                    onCancel={() => setRenamingBoardId(null)}
                   />
-                  <Button type="submit" variant="primary">Save</Button>
-                  <Button type="button" variant="ghost" onClick={() => setRenamingBoardId(null)}>Cancel</Button>
-                </form>
+                </div>
               ) : (
                 <div
                   role="button"

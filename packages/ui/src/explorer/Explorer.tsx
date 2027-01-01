@@ -3,14 +3,15 @@ import { Button as AntButton, Checkbox, Progress } from 'antd';
 import { fileTypeOf } from '@cwos/domain';
 import { Button } from '../components/Button';
 import {
-  ArrowUpIcon, CollapseAllIcon, ArrowDownIcon, DetailsViewIcon, ExpandAllIcon, FileIcon, FolderFilled, ImageFileIcon, PdfFileIcon, SheetFileIcon, SlidesFileIcon, TextFileIcon, TilesViewIcon, WordFileIcon
+  ArrowUpIcon, CollapseAllIcon, ArrowDownIcon, DetailsViewIcon, ExpandAllIcon, FileIcon, FolderFilled, ImageFileIcon, PdfFileIcon, RestoreRecordIcon, SheetFileIcon, SlidesFileIcon, TextFileIcon, TilesViewIcon, WordFileIcon
 } from '../components/Icons';
+import { ContextMenu } from '../components/Overlays';
 import { ViewChoice } from '../components/ViewPanel';
 import { useItemDrag } from '../components/useItemDrag';
 
 /** Shared by Projects and Work Space, so folders, files and Projects look and act the same in both. */
 /** The rows are as wide as their columns, whatever their text, so every column stays in line. */
-export const listWidth = (widths: number[]) => `${widths.reduce((sum, width) => sum + width, 80)}px`;
+export const listWidth = (widths: number[]) => `${widths.reduce((sum, width) => sum + width, 56)}px`;
 export type ViewMode = 'details' | 'tiles';
 export type SortDirection = 'asc' | 'desc';
 export interface ExplorerColumn<T extends string = string> { id: T; label: string; width: number; sort?: string; hint?: string }
@@ -48,14 +49,29 @@ export const ColumnHeads: React.FC<{
   onSort: (by: string, direction: SortDirection) => void;
   /** `done` is false while the line is being dragged. Without it the widths are fixed. */
   onWidth?: (id: string, width: number, done: boolean) => void;
+  /** Double-clicking a column divider resets that column to its responsive auto-fit width. */
+  onAutoFit?: (id: string) => void;
   /** Puts a column at another place after the name, which always stays first. By dragging its label, or Alt and an arrow key. */
   onMove?: (id: string, to: number) => void;
+  /** Right-clicking the column header offers "Restore Default Columns" (widths, order, visibility only). */
+  onRestoreDefaultColumns?: () => void;
   testId?: string;
-}> = ({ columns, template, sortBy, direction, onSort, onWidth, onMove, testId }) => {
+}> = ({ columns, template, sortBy, direction, onSort, onWidth, onAutoFit, onMove, onRestoreDefaultColumns, testId }) => {
   const drag = useItemDrag<string>();
+  const [headerMenu, setHeaderMenu] = useState<{ x: number; y: number } | null>(null);
   const clamp = (width: number) => Math.max(64, Math.min(600, Math.round(width)));
   return (
-    <div role="row" className="cw-ws-row cw-ws-head" data-testid={testId} style={{ gridTemplateColumns: template }}>
+    <>
+    <div
+      role="row"
+      className="cw-ws-row cw-ws-head"
+      data-testid={testId}
+      style={{ gridTemplateColumns: template }}
+      onContextMenu={onRestoreDefaultColumns ? (event) => {
+        event.preventDefault();
+        setHeaderMenu({ x: event.clientX, y: event.clientY });
+      } : undefined}
+    >
       {columns.map((column, index) => {
         const sorted = column.sort === sortBy;
         const movable = Boolean(onMove) && index > 0;
@@ -76,7 +92,8 @@ export const ColumnHeads: React.FC<{
                 <span>{column.label}</span>{sorted ? (direction === 'asc' ? <ArrowUpIcon size={11} /> : <ArrowDownIcon size={11} />) : null}
               </button>
             ) : <span title={movable ? hint : column.hint} tabIndex={movable ? 0 : undefined} {...grip}>{column.label}</span>}
-            {onWidth ? <span className="cw-column-edge" role="separator" aria-orientation="vertical" aria-label={`${column.label} column width`} aria-valuemin={64} aria-valuemax={600} aria-valuenow={column.width} tabIndex={0} title="Drag to change the width"
+            {onWidth ? <span className="cw-column-edge" role="separator" aria-orientation="vertical" aria-label={`${column.label} column width`} aria-valuemin={64} aria-valuemax={600} aria-valuenow={column.width} tabIndex={0} title={onAutoFit ? 'Drag to resize. Double-click to auto-fit' : 'Drag to change the width'}
+              onDoubleClick={onAutoFit ? (event) => { event.preventDefault(); event.stopPropagation(); onAutoFit(column.id); } : undefined}
               onKeyDown={(event) => {
                 const by = event.key === 'ArrowLeft' ? -16 : event.key === 'ArrowRight' ? 16 : 0;
                 if (!by) return;
@@ -103,6 +120,25 @@ export const ColumnHeads: React.FC<{
       })}
       <div role="columnheader"><span className="cw-sr-only">Actions</span></div>
     </div>
+    {onRestoreDefaultColumns ? (
+      <ContextMenu
+        open={Boolean(headerMenu)}
+        x={headerMenu?.x ?? 0}
+        y={headerMenu?.y ?? 0}
+        ariaLabel="Column header options"
+        onClose={() => setHeaderMenu(null)}
+        items={[{
+          id: 'restore-default-columns',
+          label: 'Restore Default Columns',
+          icon: <RestoreRecordIcon size={15} />,
+          onSelect: () => {
+            setHeaderMenu(null);
+            onRestoreDefaultColumns();
+          }
+        }]}
+      />
+    ) : null}
+    </>
   );
 };
 
@@ -126,7 +162,7 @@ export const ProgressMark: React.FC<{ value: string | null }> = ({ value }) => (
 ) : null);
 
 /** Tiles in rows that fit the space. It says how many fit, so a long folder can draw only what is near. */
-export function useTileColumns(minimum = 272, gap = 4) {
+export function useTileColumns(minimum = 260, gap = 6) {
   // State and not a ref, because the tiles come and go while the page stays.
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const [columns, setColumns] = useState(3);
@@ -159,13 +195,34 @@ export interface ExplorerTileProps extends Omit<React.HTMLAttributes<HTMLDivElem
   description?: React.ReactNode;
   stage?: React.ReactNode;
   progress?: React.ReactNode;
+  application?: React.ReactNode;
+  referenceNo?: React.ReactNode;
   storage?: React.ReactNode;
   selected?: boolean;
   faded?: boolean;
   testId?: string;
 }
 
-export const ExplorerTile: React.FC<ExplorerTileProps> = ({ id, kind, name, nameEditor, icon, marks, tools, note, description, stage, progress, storage, selected, faded, testId, ...rest }) => (
+export const ExplorerTile: React.FC<ExplorerTileProps> = ({
+  id,
+  kind,
+  name,
+  nameEditor,
+  icon,
+  marks,
+  tools,
+  note,
+  description,
+  stage,
+  progress,
+  application,
+  referenceNo,
+  storage,
+  selected,
+  faded,
+  testId,
+  ...rest
+}) => (
   <div role="row" className="cw-pinnable-row cw-tile" data-kind={kind} data-row={id} data-hidden-item={faded || undefined} aria-selected={selected} data-testid={testId} {...rest}>
     <div role="gridcell" className="cw-tile-cell">
       <span className="cw-tile-icon">{icon}</span>
@@ -173,8 +230,10 @@ export const ExplorerTile: React.FC<ExplorerTileProps> = ({ id, kind, name, name
         {nameEditor ?? <strong title={name}>{name}</strong>}
         {marks}
         {description ? <div className="cw-tile-text">{description}</div> : null}
-        {note || storage ? <span className="cw-quiet">{note}{note && storage ? ' · ' : ''}{storage}</span> : null}
         {stage || progress ? <div className="cw-tile-foot">{stage}{progress}</div> : null}
+        {application ? <div className="cw-tile-meta-row">{application}</div> : null}
+        {referenceNo ? <div className="cw-tile-meta-row cw-quiet">{referenceNo}</div> : null}
+        {note || storage ? <div className="cw-tile-meta-row cw-quiet">{note}{note && storage ? ' · ' : ''}{storage}</div> : null}
       </div>
       {tools}
     </div>

@@ -2,7 +2,7 @@ import React from 'react';
 import { Avatar } from 'antd';
 import type { OrganisationRole } from '@cwos/domain';
 import { ChevronRight, HelpIcon, MonitorIcon, MoonIcon, OrganisationIcon, ProfileIcon, ProfileSettingsIcon, SignOutIcon, SunIcon } from '../components/Icons';
-import { PopoverMenu } from '../components/Overlays';
+import { ConfirmDialog, PopoverMenu } from '../components/Overlays';
 import type { AppearanceMode } from '../design-system/appearance';
 
 export interface ProfileMenuProps {
@@ -56,6 +56,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
   userAvatarUrl, userDisplayName, userProviderIdentity, userEmail, userRole, appearance, onChangeAppearance, onOpenProfile, onOpenSettings, onOpenOrganisationSettings, onOpenHelp, onSignOut, compact = false, collapsed = false
 }) => {
   const label = resolveUserIdentityLabel(userDisplayName, userProviderIdentity, userEmail);
+  const [confirmSignOut, setConfirmSignOut] = React.useState(false);
   const photo = (size: number) => (
     <Avatar size={size} src={userAvatarUrl || undefined} style={{ backgroundColor: userAvatarUrl ? 'var(--cw-bg-subtle)' : 'var(--cw-avatar-bg)', fontSize: 12, fontWeight: 600, flexShrink: 0 }}>
       {!userAvatarUrl ? initialsFrom(label, userEmail) : null}
@@ -64,6 +65,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
   const role = userRole ? { owner: 'Owner', admin: 'Admin', member: 'Member' }[userRole] : null;
   const alone = compact || collapsed;
   return (
+    <>
     <PopoverMenu
       ariaLabel={`Account menu for ${label}`}
       triggerClassName={alone ? 'cw-profile-circle' : 'cw-profile-trigger'}
@@ -105,8 +107,18 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
         { id: 'profile', group: 'me', label: 'Profile & Settings', icon: <ProfileSettingsIcon />, onSelect: onOpenProfile },
         ...(onOpenOrganisationSettings ? [{ id: 'org_settings', group: 'me', label: 'Organisation Settings', icon: <OrganisationIcon />, onSelect: onOpenOrganisationSettings }] : []),
         { id: 'help', group: 'end', label: 'Help', icon: <HelpIcon />, onSelect: onOpenHelp },
-        { id: 'sign_out', group: 'end', label: 'Log out', icon: <SignOutIcon />, onSelect: onSignOut }
+        { id: 'sign_out', group: 'end', label: 'Log out', icon: <SignOutIcon />, onSelect: () => setConfirmSignOut(true) }
       ]}
     />
+    <ConfirmDialog
+      open={confirmSignOut}
+      title="Log out?"
+      consequence="You will be signed out of Creative Work OS on this device."
+      confirmLabel="Log out"
+      destructive
+      onCancel={() => setConfirmSignOut(false)}
+      onConfirm={() => { setConfirmSignOut(false); onSignOut(); }}
+    />
+    </>
   );
 };

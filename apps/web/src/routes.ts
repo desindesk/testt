@@ -1,7 +1,7 @@
 import type { MyWorkSection, ProjectDestination } from '@cwos/ui';
 
 export type OrgSettingsTab = 'general' | 'branding' | 'connections' | 'billing' | 'management';
-export type ProfileTab = 'info' | 'security' | 'preferences' | 'notifications' | 'shortcuts';
+export type ProfileTab = 'info' | 'security' | 'preferences' | 'notifications' | 'shortcuts' | 'trash';
 
 /**
  * Every page and open record of the workspace. `item` is the open record of
@@ -42,7 +42,7 @@ const SECTIONS: MyWorkSection[] = ['boards', 'tasks', 'schedule', 'meetings'];
 /** The tabs of a Project whose folders have an address of their own. */
 const FOLDER_TABS: ProjectDestination[] = ['work_space', 'project_library'];
 const ORG_TABS: OrgSettingsTab[] = ['general', 'branding', 'connections', 'billing', 'management'];
-const PROFILE_TABS: ProfileTab[] = ['info', 'security', 'preferences', 'notifications', 'shortcuts'];
+const PROFILE_TABS: ProfileTab[] = ['info', 'security', 'preferences', 'notifications', 'shortcuts', 'trash'];
 
 /** Others of My Work, and not All. */
 export const inOthers = (route: WorkspaceRoute): boolean => route.view === 'workspace' && Boolean(route.part || route.item || route.folder);
@@ -119,6 +119,6 @@ export const isSettingsRoute = (route: WorkspaceRoute): boolean => ['profile', '
 export function helpPageOf(route: WorkspaceRoute): string {
   if (route.view === 'my_work') return route.section;
   if (route.view === 'project') return route.dashboardOpen ? 'dashboard' : route.destination.replace('project_', '');
-  if (route.view === 'profile') return { info: 'security', security: 'security', preferences: 'preferences', notifications: 'notifications_settings', shortcuts: 'shortcuts' }[route.tab];
+  if (route.view === 'profile') return { info: 'security', security: 'security', preferences: 'preferences', notifications: 'notifications_settings', shortcuts: 'shortcuts', trash: 'preferences' }[route.tab];
   return route.view === 'projects_browser' ? 'projects' : route.view;
 }

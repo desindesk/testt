@@ -34,11 +34,14 @@ import {
   ContextMenu,
   contextMenuKeyboardAnchor,
   Dialog,
+  isEditableContextTarget,
   PopoverMenu,
   runContextActionShortcut,
   runSelectionShortcut,
+  triggerUniversalRefresh,
   type MenuItem
 } from '../components/Overlays';
+import { InlineRenameInput } from '../components/InlineRenameInput';
 import { ManageSectionsDialog } from '../components/ManageSectionsDialog';
 import { PinToggle } from '../components/PinToggle';
 import { SelectionBar } from '../components/SelectionBar';
@@ -130,6 +133,10 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const phone = useNarrow();
   const [newSectionName, setNewSectionName] = useState('');
   const [addingSection, setAddingSection] = useState(false);
+  const [inlineDraftGroup, setInlineDraftGroup] = useState<{ kind: 'group' | 'subgroup'; sectionId?: string; value: string } | null>(null);
+  const [renamingProjectId, setRenamingProjectId] = useState<string | null>(null);
+  const [workspaceMenu, setWorkspaceMenu] = useState<{ x: number; y: number } | null>(null);
+  const inlineDraftCommittedRef = useRef(false);
   const [sectionManagementOpen, setSectionManagementOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [moveTargets, setMoveTargets] = useState<ProjectBrowserItem[]>([]);
@@ -180,6 +187,16 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const narrowed = Boolean(needle);
   const place = `${lifecycleFilter}:${folderId ?? ''}`;
   const [selected, setSelected] = useRemembered<string[]>(`projects-selected:${place}`, []);
+  useEffect(() => {
+    if (selected.length === 0) return;
+    const onOutside = (event: PointerEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target || target.closest('[data-row], [role="menu"], [role="dialog"], .ant-modal, .ant-dropdown, .cw-selection-bar, .cw-popover-menu')) return;
+      setSelected([]);
+    };
+    document.addEventListener('pointerdown', onOutside);
+    return () => document.removeEventListener('pointerdown', onOutside);
+  }, [selected.length, setSelected]);
   const [last, setLast] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [sectionsOffered, setSectionsOffered] = useState(() => {
@@ -346,7 +363,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
     if (event?.ctrlKey || event?.metaKey) {
       setSelected((before) => (before.includes(id) ? before.filter((one) => one !== id) : [...before, id]));
     } else {
-      setSelected([id]);
+      setSelected((before) => (before.length === 1 && before[0] === id ? [] : [id]));
     }
     setLast(id);
   };
@@ -509,7 +526,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
 
     if (!trashed) add('open', 'open', 'Open', <FolderIcon size={14} />, () => onOpenProject(project.id), { hint: 'Enter' });
     if (!trashed && onOpenOriginalLocation) {
-      add('open', 'open-location', 'Show Source Location', <OpenFolderIcon size={14} />, () => void onOpenOriginalLocation(project.id, project.name), {
+      add('open', 'open-location', 'Open Source Location', <OpenFolderIcon size={14} />, () => void onOpenOriginalLocation(project.id, project.name), {
         testId: `project-open-location-${project.id}`
       });
     }
@@ -523,7 +540,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
       add('open', 'copy-link', 'Copy Link', <LinkIcon size={14} />, () => onCopyProjectLink(project.id));
     }
     if (canEdit && onUpdateProject) {
-      add('edit', 'rename', 'Rename', <EditIcon size={14} />, () => setEditing({ project, part: 'name' }));
+      add('edit', 'rename', 'Rename', <EditIcon size={14} />, () => setRenamingProjectId(project.id));
       add('edit', 'cover', project.thumbnailUrl ? 'Change cover…' : 'Add cover…', <PictureIcon size={14} />, () => setEditing({ project, part: 'cover' }));
     }
     if (onOpenProjectSettings && !trashed) {
@@ -537,7 +554,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
     }
     if (!full) return items.map((item) => (OFTEN.has(item.id) ? item : { ...item, seldom: true }));
     if (lifecycle === 'active' && onMoveProject) {
-      add('manage', 'move', 'Move to Section…', <MoveIcon size={14} />, () => openMoveDialog([project]));
+      add('manage', 'move', 'Move to Group…', <MoveIcon size={14} />, () => openMoveDialog([project]));
     }
     if (lifecycle === 'active' && onArchiveProject) {
       add('manage', 'archive', 'Archive', <ArchiveIcon size={14} />, () => void onArchiveProject(project.id));
@@ -566,7 +583,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
       items.push({
         id: 'add-sub',
         group: 'structure',
-        label: 'Add Subsection',
+        label: 'Add Subgroup',
         icon: <AddSubsectionIcon size={14} />,
         onSelect: () => { setAddSubTarget(model); setAddSubName(''); }
       });
@@ -596,7 +613,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         items.push({
           id: 'rename',
           group: 'edit',
-          label: 'Rename Section',
+          label: 'Rename Group',
           icon: <EditIcon size={14} />,
           onSelect: () => { setRenameSectionTarget(model); setRenameSectionValue(model.name); }
         });
@@ -605,7 +622,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         items.push({
           id: 'delete',
           group: 'danger',
-          label: 'Remove Section',
+          label: 'Remove Group',
           icon: <DeleteIcon size={14} />,
           danger: true,
           deleteShortcut: true,
@@ -617,7 +634,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         items.push({
           id: 'rename',
           group: 'edit',
-          label: 'Rename Subsection',
+          label: 'Rename Subgroup',
           icon: <EditIcon size={14} />,
           onSelect: () => { setRenameSubTarget(model); setRenameSubValue(model.name); }
         });
@@ -626,7 +643,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         items.push({
           id: 'delete',
           group: 'danger',
-          label: 'Remove Subsection',
+          label: 'Remove Subgroup',
           icon: <DeleteIcon size={14} />,
           danger: true,
           deleteShortcut: true,
@@ -648,7 +665,10 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
     return Boolean(anchor) || event.altKey || event.ctrlKey || event.metaKey;
   };
   const rightClick = (id: string) => (event: React.MouseEvent) => {
+    if (isEditableContextTarget(event.target)) return;
     event.preventDefault();
+    event.stopPropagation();
+    setWorkspaceMenu(null);
     if (!selected.includes(id)) choose(id);
     setMenu({ id, x: event.clientX, y: event.clientY });
   };
@@ -936,17 +956,42 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         {...folderEvents(folder)}
       >
         <div role="gridcell" className="cw-project-main">
-          <span
-            className="cw-group-name cw-project-open"
-            title={name}
-            onClick={(event) => {
-              if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-              event.stopPropagation();
-              onOpenFolder?.(id);
-            }}
-          >
-            {name}
-          </span>
+          {folder.kind === 'section' && renameSectionTarget?.id === id && onRenameSection ? (
+            <InlineRenameInput
+              value={folder.model.name}
+              ariaLabel={`Rename ${folder.model.name}`}
+              onCommit={async (nextName) => {
+                await onRenameSection(folder.model.id, nextName, folder.model.rowRevision);
+                setRenameSectionTarget(null);
+              }}
+              onCancel={() => setRenameSectionTarget(null)}
+            />
+          ) : folder.kind === 'subsection' && renameSubTarget?.id === id && onRenameSubsection ? (
+            <InlineRenameInput
+              value={folder.model.name}
+              ariaLabel={`Rename ${folder.model.name}`}
+              onCommit={async (nextName) => {
+                await onRenameSubsection(folder.model.id, nextName, folder.model.rowRevision);
+                setRenameSubTarget(null);
+              }}
+              onCancel={() => setRenameSubTarget(null)}
+            />
+          ) : (
+            <span
+              className="cw-group-name cw-project-open"
+              title={name}
+              onClick={(event) => {
+                if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+                event.stopPropagation();
+                onOpenFolder?.(id);
+              }}
+            >
+              {name}
+            </span>
+          )}
+          {depth > 0 || folder.kind === 'subsection' ? (
+            <span className="cw-subgroup-tag">Subgroup</span>
+          ) : null}
           <span className="cw-section-badge" title={countText(count, subCount)}>
             {count} {count === 1 ? 'Project' : 'Projects'}
           </span>
@@ -979,9 +1024,21 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
             <ProjectMark name={project.name} url={project.thumbnailUrl} />
           </span>
           <span className="cw-project-names">
-            <span className="cw-project-open cw-project-title" data-testid={`project-name-${project.id}`} title={project.name} {...opens(project)}>
-              {project.name}
-            </span>
+            {renamingProjectId === project.id && onUpdateProject ? (
+              <InlineRenameInput
+                value={project.name}
+                ariaLabel={`Rename ${project.name}`}
+                onCommit={async (nextName) => {
+                  await onUpdateProject(project.id, { name: nextName });
+                  setRenamingProjectId(null);
+                }}
+                onCancel={() => setRenamingProjectId(null)}
+              />
+            ) : (
+              <span className="cw-project-open cw-project-title" data-testid={`project-name-${project.id}`} title={project.name} {...opens(project)}>
+                {project.name}
+              </span>
+            )}
             {description ? (
               <Tooltip title={description.length > 80 ? description : undefined}>
                 <span className="cw-project-desc" data-testid={`project-description-${project.id}`}>
@@ -1083,6 +1140,17 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         id={project.id}
         kind="project"
         name={project.name}
+        nameEditor={renamingProjectId === project.id && onUpdateProject ? (
+          <InlineRenameInput
+            value={project.name}
+            ariaLabel={`Rename ${project.name}`}
+            onCommit={async (nextName) => {
+              await onUpdateProject(project.id, { name: nextName });
+              setRenamingProjectId(null);
+            }}
+            onCancel={() => setRenamingProjectId(null)}
+          />
+        ) : undefined}
         testId={`project-row-${project.id}`}
         selected={selected.includes(project.id)}
         icon={<ProjectMark name={project.name} url={project.thumbnailUrl} large />}
@@ -1189,13 +1257,23 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
     : isArchived
       ? 'Archived Projects remain viewable read-only until restored.'
       : openSubsection
-        ? `Subsection · ${sectionProjectCount} ${sectionProjectCount === 1 ? 'Project' : 'Projects'}`
+        ? `Subgroup · ${sectionProjectCount} ${sectionProjectCount === 1 ? 'Project' : 'Projects'}`
         : openSection
-          ? `Section · ${sectionProjectCount} ${sectionProjectCount === 1 ? 'Project' : 'Projects'}`
+          ? `Group · ${sectionProjectCount} ${sectionProjectCount === 1 ? 'Project' : 'Projects'}`
           : null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+    <div
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', flex: 1 }}
+      onContextMenu={(event) => {
+        if (isEditableContextTarget(event.target)) return;
+        if (event.target instanceof Element && event.target.closest('[data-row], button, a')) return;
+        if (isTrash || isArchived) return;
+        event.preventDefault();
+        setMenu(null);
+        setWorkspaceMenu({ x: event.clientX, y: event.clientY });
+      }}
+    >
       <PageHead
         toolsLabel="Projects tools"
         secondaryToolsLabel="Projects secondary tools"
@@ -1246,7 +1324,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                 options={[
                   ['description', 'Description'],
                   ['storage', 'Storage'],
-                  ['original_section', 'Original Section']
+                  ['original_section', 'Original Group']
                 ]}
                 shown={(id) => (id === 'description' ? trashShowDescription : id === 'storage' ? trashShowStorage : trashShowOriginalSection)}
                 onToggle={(id, on) =>
@@ -1275,7 +1353,8 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                 aria-label="Archived Projects"
                 aria-pressed
                 data-testid="projects-filter-archived"
-                icon={<ArchiveIcon size={16} />}
+                icon={<ArchiveIcon size={18} />}
+                style={{ width: 34, height: 34 }}
                 onClick={() => onChangeLifecycleFilter?.('active')}
               />
             </Tooltip>
@@ -1291,10 +1370,29 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                 </Button>
               </Tooltip>
             ) : null}
-            {manage && onCreateSection ? (
-              <Tooltip title="Organise Projects into a new Section">
-                <Button data-testid="add-section-open" onClick={() => { setNewSectionName(''); setAddingSection(true); }}>
-                  + New Group
+            {manage && !openSubsection && (openSection ? onCreateSubsection : onCreateSection) ? (
+              <Tooltip title={openSection ? `Create a new Subgroup in ${openSection.name}` : 'Create a new Group'}>
+                <Button
+                  data-testid="add-section-open"
+                  disabled={busy}
+                  onClick={() => {
+                    inlineDraftCommittedRef.current = false;
+                    if (openSection && onCreateSubsection) {
+                      const existing = new Set(subsections.filter((s) => s.sectionId === openSection.id).map((s) => s.name.trim().toLowerCase()));
+                      let candidate = 'New Subgroup';
+                      let n = 2;
+                      while (existing.has(candidate.toLowerCase())) candidate = `New Subgroup (${n++})`;
+                      setInlineDraftGroup({ kind: 'subgroup', sectionId: openSection.id, value: candidate });
+                    } else if (onCreateSection) {
+                      const existing = new Set(sections.map((s) => s.name.trim().toLowerCase()));
+                      let candidate = 'New Group';
+                      let n = 2;
+                      while (existing.has(candidate.toLowerCase())) candidate = `New Group (${n++})`;
+                      setInlineDraftGroup({ kind: 'group', value: candidate });
+                    }
+                  }}
+                >
+                  {openSection ? '+ New Subgroup' : '+ New Group'}
                 </Button>
               </Tooltip>
             ) : null}
@@ -1356,7 +1454,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
       >
         {lifecycleFilter === 'active' ? (
           /* Row 2 left: Projects | Others | All | Archive Icon */
-          <>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             {switcher}
             {onChangeLifecycleFilter ? (
               <Tooltip title={counts.archived ? `Archived Projects (${counts.archived})` : 'Archived Projects'}>
@@ -1366,12 +1464,13 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                   aria-label="Archived Projects"
                   aria-pressed={false}
                   data-testid="projects-filter-archived"
-                  icon={<ArchiveIcon size={16} />}
+                  icon={<ArchiveIcon size={18} />}
+                  style={{ width: 34, height: 34 }}
                   onClick={() => onChangeLifecycleFilter('archived')}
                 />
               </Tooltip>
             ) : null}
-          </>
+          </div>
         ) : null}
       </PageHead>
 
@@ -1434,6 +1533,71 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
           onScroll={scroll.onScroll}
           ref={(node) => { box.current = node; keys.ref.current = node; scroll.ref(node); }}
         >
+          {inlineDraftGroup ? (
+            <div
+              className="cw-motion-create"
+              data-testid="inline-new-group-row"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '8px 14px',
+                marginBottom: 6,
+                border: '1px solid var(--cw-selection)',
+                borderRadius: 'var(--cw-radius-md)',
+                background: inlineDraftGroup.kind === 'subgroup' ? 'var(--cw-collab-bg)' : 'var(--cw-selection-bg)'
+              }}
+            >
+              <FolderIcon size={16} />
+              <input
+                type="text"
+                autoFocus
+                data-testid="inline-new-group-input"
+                aria-label={inlineDraftGroup.kind === 'subgroup' ? 'New Subgroup name' : 'New Group name'}
+                value={inlineDraftGroup.value}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => setInlineDraftGroup((prev) => (prev ? { ...prev, value: e.target.value } : null))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    inlineDraftCommittedRef.current = true;
+                    setInlineDraftGroup(null);
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (inlineDraftCommittedRef.current) return;
+                    inlineDraftCommittedRef.current = true;
+                    const name = inlineDraftGroup.value.trim();
+                    const draft = inlineDraftGroup;
+                    setInlineDraftGroup(null);
+                    if (!name) return;
+                    if (draft.kind === 'subgroup' && draft.sectionId && onCreateSubsection) void onCreateSubsection(draft.sectionId, name);
+                    else if (onCreateSection) void onCreateSection(name);
+                  }
+                }}
+                onBlur={() => {
+                  if (inlineDraftCommittedRef.current) return;
+                  inlineDraftCommittedRef.current = true;
+                  const name = inlineDraftGroup.value.trim();
+                  const draft = inlineDraftGroup;
+                  setInlineDraftGroup(null);
+                  if (!name) return;
+                  if (draft.kind === 'subgroup' && draft.sectionId && onCreateSubsection) void onCreateSubsection(draft.sectionId, name);
+                  else if (onCreateSection) void onCreateSection(name);
+                }}
+                style={{
+                  flex: '0 1 320px',
+                  padding: '3px 8px',
+                  border: '1px solid var(--cw-selection)',
+                  borderRadius: 'var(--cw-radius-sm)',
+                  background: 'var(--cw-bg-surface)',
+                  color: 'var(--cw-text-primary)',
+                  font: 'inherit',
+                  fontWeight: 500,
+                  outline: 'none'
+                }}
+              />
+            </div>
+          ) : null}
           {lifecycleFilter === 'active' && !openSection && !openSubsection && nestedSections.length > 0 ? (
             <>
               {renderSectionsCollapse(nestedSections)}
@@ -1548,9 +1712,31 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         open={menuItems.length > 0}
         x={menu?.x ?? 0}
         y={menu?.y ?? 0}
-        ariaLabel={menuProject ? `Project actions for ${menuProject.name}` : 'Section actions'}
+        ariaLabel={menuProject ? `Project actions for ${menuProject.name}` : 'Group actions'}
         items={menuItems}
         onClose={() => setMenu(null)}
+      />
+      <ContextMenu
+        open={Boolean(workspaceMenu)}
+        x={workspaceMenu?.x ?? 0}
+        y={workspaceMenu?.y ?? 0}
+        ariaLabel="Projects workspace actions"
+        onClose={() => setWorkspaceMenu(null)}
+        items={[
+          ...(onOpenNewProject && !isTrash && !isArchived ? [{ id: 'proj-ctx-new', group: 'create', label: 'New Project', onSelect: () => { setWorkspaceMenu(null); onOpenNewProject(); } }] : []),
+          ...(manage && !isTrash && !isArchived && (openSection ? onCreateSubsection : onCreateSection) ? [{
+            id: 'proj-ctx-new-group',
+            group: 'create',
+            label: openSection ? 'New Subgroup' : 'New Group',
+            onSelect: () => {
+              setWorkspaceMenu(null);
+              inlineDraftCommittedRef.current = false;
+              setInlineDraftGroup(openSection ? { kind: 'subgroup', sectionId: openSection.id, value: 'New Subgroup' } : { kind: 'group', value: 'New Group' });
+            }
+          }] : []),
+          ...(manage && !isTrash && !isArchived && onCreateSection ? [{ id: 'proj-ctx-manage-groups', group: 'manage', label: 'Manage Groups', onSelect: () => { setWorkspaceMenu(null); setSectionManagementOpen(true); } }] : []),
+          { id: 'proj-ctx-refresh', group: 'refresh', label: 'Refresh', hint: 'F5', onSelect: () => { setWorkspaceMenu(null); triggerUniversalRefresh(onReload); } }
+        ]}
       />
 
       {editing && onUpdateProject ? (
@@ -1680,14 +1866,14 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
 
           {moveSectionId && modalSubsections.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <label htmlFor="cw-move-subsection" style={{ fontSize: '13px', fontWeight: 500 }}>Subsection (optional)</label>
+              <label htmlFor="cw-move-subsection" style={{ fontSize: '13px', fontWeight: 500 }}>Subgroup (optional)</label>
               <Select
                 id="cw-move-subsection"
                 value={moveSubsectionId}
                 onChange={(value: string) => setMoveSubsectionId(value)}
                 style={{ minWidth: 120 }}
               >
-                <Select.Option value="">Direct in Section</Select.Option>
+                <Select.Option value="">Direct in Group</Select.Option>
                 {modalSubsections.map((sub) => (
                   <Select.Option key={sub.id} value={sub.id}>{sub.name}</Select.Option>
                 ))}
@@ -1715,7 +1901,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
           }}
           style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
         >
-          <TextField label="Section name" value={newSectionName} onChange={(e) => setNewSectionName(e.target.value)} required />
+          <TextField label="Group name" value={newSectionName} onChange={(e) => setNewSectionName(e.target.value)} required />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setAddingSection(false)}>Cancel</Button>
             <Button type="submit" variant="primary" data-testid="add-section-btn" disabled={busy || !newSectionName.trim()}>New Group</Button>
@@ -1723,9 +1909,9 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         </form>
       </Dialog>
 
-      <Dialog open={Boolean(addSubTarget)} title={addSubTarget ? `Add Subsection in ${addSubTarget.name}` : 'Add Subsection'} onClose={() => setAddSubTarget(null)}>
+      <Dialog open={Boolean(addSubTarget)} title={addSubTarget ? `Add Subgroup in ${addSubTarget.name}` : 'Add Subgroup'} onClose={() => setAddSubTarget(null)}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-          <TextField label="Subsection name" value={addSubName} onChange={(e) => setAddSubName(e.target.value)} required />
+          <TextField label="Subgroup name" value={addSubName} onChange={(e) => setAddSubName(e.target.value)} required />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setAddSubTarget(null)}>Cancel</Button>
             <Button
@@ -1746,55 +1932,11 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         </div>
       </Dialog>
 
-      <Dialog open={Boolean(renameSectionTarget)} title="Rename Section" onClose={() => setRenameSectionTarget(null)}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-          <TextField label="Section name" value={renameSectionValue} onChange={(e) => setRenameSectionValue(e.target.value)} required />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
-            <Button variant="secondary" onClick={() => setRenameSectionTarget(null)}>Cancel</Button>
-            <Button
-              variant="primary"
-              disabled={busy || !renameSectionValue.trim()}
-              onClick={() => {
-                if (!renameSectionTarget || !onRenameSection || !renameSectionValue.trim()) return;
-                setBusy(true);
-                Promise.resolve(onRenameSection(renameSectionTarget.id, renameSectionValue.trim(), renameSectionTarget.rowRevision))
-                  .then(() => setRenameSectionTarget(null))
-                  .finally(() => setBusy(false));
-              }}
-            >
-              Save
-            </Button>
-          </div>
-        </div>
-      </Dialog>
-
-      <Dialog open={Boolean(renameSubTarget)} title="Rename Subsection" onClose={() => setRenameSubTarget(null)}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-          <TextField label="Subsection name" value={renameSubValue} onChange={(e) => setRenameSubValue(e.target.value)} required />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
-            <Button variant="secondary" onClick={() => setRenameSubTarget(null)}>Cancel</Button>
-            <Button
-              variant="primary"
-              disabled={busy || !renameSubValue.trim()}
-              onClick={() => {
-                if (!renameSubTarget || !onRenameSubsection || !renameSubValue.trim()) return;
-                setBusy(true);
-                Promise.resolve(onRenameSubsection(renameSubTarget.id, renameSubValue.trim(), renameSubTarget.rowRevision))
-                  .then(() => setRenameSubTarget(null))
-                  .finally(() => setBusy(false));
-              }}
-            >
-              Save
-            </Button>
-          </div>
-        </div>
-      </Dialog>
-
       {/* Safe Section Removal Confirmation (§21.3) */}
       <ConfirmDialog
         open={Boolean(deleteSectionTarget)}
-        title={deleteSectionTarget ? `Remove “${deleteSectionTarget.name}” Section?` : 'Remove Section?'}
-        consequence="This Section will be removed. Its Projects, folders and Subsections will be moved to the parent location. No original files will be deleted."
+        title={deleteSectionTarget ? `Remove “${deleteSectionTarget.name}” Group?` : 'Remove Group?'}
+        consequence="This Group will be removed. Its Projects, folders and Subgroups will be moved to the parent location. No original files will be deleted."
         confirmLabel="Confirm"
         destructive
         onCancel={() => setDeleteSectionTarget(null)}
@@ -1807,8 +1949,8 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
 
       <ConfirmDialog
         open={Boolean(deleteSubTarget)}
-        title={deleteSubTarget ? `Remove “${deleteSubTarget.name}” Subsection?` : 'Remove Subsection?'}
-        consequence="This Subsection will be removed. Its Projects and folders will be moved to the parent Section. No original files will be deleted."
+        title={deleteSubTarget ? `Remove “${deleteSubTarget.name}” Subgroup?` : 'Remove Subgroup?'}
+        consequence="This Subgroup will be removed. Its Projects and folders will be moved to the parent Group. No original files will be deleted."
         confirmLabel="Confirm"
         destructive
         onCancel={() => setDeleteSubTarget(null)}

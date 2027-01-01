@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'r
 import { useSystemAppearance, type AppearanceMode } from './appearance.js';
 import { buildAntdCssVariables } from './antdTokenBridge.js';
 import { LIGHT_ANTD_BADGE_TOKENS, LIGHT_ANTD_BUTTON_TOKENS, LIGHT_ANTD_COLOR_TOKENS } from './colorFoundation.js';
-import { ANTD_MOTION_TOKENS, buildMotionCssVariables } from '../motion/motionTokens.js';
+import { buildAntdMotionTokens, buildMotionCssVariables } from '../motion/motionTokens.js';
+import { useMotionPreference, type ResolvedMotionPreference } from '../motion/motionPreferences.js';
 
 /**
  * The application's one permanent design foundation: official Ant Design 6.7.4.
@@ -18,12 +19,15 @@ import { ANTD_MOTION_TOKENS, buildMotionCssVariables } from '../motion/motionTok
  * Application layout CSS reads a few CSS variables; they are filled from the resolved official tokens
  * (see antdTokenBridge), so every surface follows the same Ant Design values in both modes.
  */
-const MOTION_TOKENS = ANTD_MOTION_TOKENS;
-
-export function buildThemeConfig(options: { isDark: boolean; reducedMotion: boolean; coarsePointer?: boolean }): ThemeConfig {
+export function buildThemeConfig(options: {
+  isDark: boolean;
+  reducedMotion: boolean;
+  coarsePointer?: boolean;
+  motion?: ResolvedMotionPreference;
+}): ThemeConfig {
   const token: ThemeConfig['token'] = {
     ...(options.isDark ? {} : LIGHT_ANTD_COLOR_TOKENS),
-    ...MOTION_TOKENS,
+    ...buildAntdMotionTokens(options.motion),
     ...(options.reducedMotion ? { motion: false } : {}),
     // 32 px with a mouse, 44 px for fingers.
     ...(options.coarsePointer ? { controlHeight: 44 } : {})
@@ -65,18 +69,20 @@ export interface DesignSystemProviderProps {
 }
 
 export function DesignSystemProvider({ children, appearance }: DesignSystemProviderProps) {
-  const { isDark, reducedMotion } = useSystemAppearance(appearance);
+  const { isDark, reducedMotion: systemReduced } = useSystemAppearance(appearance);
+  const { resolved: motion } = useMotionPreference();
+  const reducedMotion = motion.reducedMotion || (motion.effectiveMode !== 'enhanced' && systemReduced);
   const coarsePointer = useCoarsePointer();
   const themeConfig = useMemo(
-    () => buildThemeConfig({ isDark, reducedMotion, coarsePointer }),
-    [isDark, reducedMotion, coarsePointer]
+    () => buildThemeConfig({ isDark, reducedMotion, coarsePointer, motion }),
+    [isDark, reducedMotion, coarsePointer, motion]
   );
   const cssVariables = useMemo(
     () => ({
       ...buildAntdCssVariables(theme.getDesignToken(themeConfig), isDark),
-      ...buildMotionCssVariables(reducedMotion),
+      ...buildMotionCssVariables(reducedMotion, motion),
     }),
-    [themeConfig, isDark, reducedMotion]
+    [themeConfig, isDark, reducedMotion, motion]
   );
 
   useLayoutEffect(() => {

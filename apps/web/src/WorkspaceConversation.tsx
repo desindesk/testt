@@ -214,7 +214,7 @@ export function WorkspaceConversation({ thread, about, offline, onPin, onAskTurn
             {turn.fileNames?.length || turn.attached?.length ? <small>{[...(turn.fileNames ?? []), ...(turn.attached ?? []).map((item) => item.sourceTitle)].join(', ')}</small> : null}
           </div>
           <div className="cw-turn-answer" role="status">
-            <p className="cw-turn-who"><Sparkle size={13} />{turn.askRequested && turn.answer && !turn.direct ? 'CWOS AI' : 'AI & Search'}</p>
+            <p className="cw-turn-who"><Sparkle size={13} />DiDi</p>
             {turn.status === 'loading' ? (
               <div className="cw-thinking" data-testid="ai-thinking"><LoadingSpinner size={12} label="" />{turn.askRequested ? 'Thinking…' : 'Searching…'} <Seconds since={turn.startedAt ?? Date.now()} /></div>
             ) : turn.status === 'offline' ? (

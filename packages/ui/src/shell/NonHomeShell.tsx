@@ -16,6 +16,7 @@ import type { PageNavProps } from './PageNav';
 import { useShortcutHints, withShortcutHint } from '../components/workspaceShortcuts';
 import { GlobalHeader, type GlobalHeaderProps } from './GlobalHeader';
 import { ProfileMenu, type ProfileMenuProps } from './ProfileMenu';
+import { ContextMenu, isEditableContextTarget, triggerUniversalRefresh } from '../components/Overlays';
 import { PageTransition, type PageTransitionDirection } from '../motion/motionPrimitives';
 
 export type MyWorkSection =
@@ -559,6 +560,19 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
   const isAdminOrOwner = role === 'admin' || role === 'owner';
   const rail = !mobile && !sidebarOpen;
   const settings = settingsMenu && !mobile;
+  const [shellMenu, setShellMenu] = React.useState<{ x: number; y: number } | null>(null);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'F5' || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (isEditableContextTarget(event.target)) return;
+      event.preventDefault();
+      triggerUniversalRefresh();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
     <Layout hasSider className="cw-app">
@@ -568,9 +582,18 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
       </AppSider>
       <Layout className="cw-app-main">
         {header ? <GlobalHeader {...header} sidebarOpen={sidebarOpen} onToggleSidebar={onToggleSidebar} /> : null}
-        <Layout.Content className={`cw-main-workspace${fill ? ' cw-main-workspace--fill' : ''}`} data-sidebar-open={sidebarOpen ? 'true' : 'false'}
-          style={fill ? { background: token.colorBgContainer } : { margin: mobile ? '8px' : '24px 16px', padding: mobile ? 12 : 24, minHeight: 280, background: token.colorBgContainer, borderRadius: token.borderRadiusLG }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
+        <Layout.Content
+          className={`cw-main-workspace${fill ? ' cw-main-workspace--fill' : ''}`}
+          data-sidebar-open={sidebarOpen ? 'true' : 'false'}
+          style={fill ? { background: token.colorBgContainer, display: 'flex', flexDirection: 'column' } : { margin: mobile ? '8px' : '24px 16px', padding: mobile ? 12 : 24, minHeight: 280, background: token.colorBgContainer, borderRadius: token.borderRadiusLG, display: 'flex', flexDirection: 'column' }}
+          onContextMenu={(event) => {
+            if (event.defaultPrevented || isEditableContextTarget(event.target)) return;
+            event.preventDefault();
+            if (event.target instanceof Element && event.target.closest('[role="menuitem"]')) return;
+            setShellMenu({ x: event.clientX, y: event.clientY });
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)', flex: 1, minHeight: 0 }}>
             {orgLifecycle === 'restricted' ? (
               <div data-testid="restricted-nonhome-banner">
                 <SemanticBanner
@@ -597,6 +620,16 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
             </PageTransition>
           </div>
           {onSubmitAskSearch ? <div className="cw-bottom-composer-bar"><AskSearchComposer variant="bottom" onSubmit={onSubmitAskSearch} /></div> : null}
+          <ContextMenu
+            open={Boolean(shellMenu)}
+            x={shellMenu?.x ?? 0}
+            y={shellMenu?.y ?? 0}
+            ariaLabel="Page actions"
+            onClose={() => setShellMenu(null)}
+            items={[
+              { id: 'shell-ctx-refresh', group: 'refresh', label: 'Refresh', hint: 'F5', onSelect: () => { setShellMenu(null); triggerUniversalRefresh(); } }
+            ]}
+          />
         </Layout.Content>
       </Layout>
     </Layout>

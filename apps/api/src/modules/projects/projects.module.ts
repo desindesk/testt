@@ -1,4 +1,5 @@
 import { openFiles } from '../../common/files/open-files';
+import { evaluateCreatorDeletion } from '@cwos/domain';
 import {
   Body,
   Controller,
@@ -610,13 +611,32 @@ export class ProjectsService {
     this.policy.assertOrgAction(auth, actor.orgId, 'manage_project_hierarchy');
 
     return this.db.withTransaction(async (tx) => {
-      const existing = await tx.query<{ id: string; row_revision: string; deleted_at: string | null }>(
-        `SELECT id, row_revision::text, deleted_at::text
+      const existing = await tx.query<{ id: string; row_revision: string; deleted_at: string | null; created_by_account_id: string | null }>(
+        `SELECT id, row_revision::text, deleted_at::text, created_by_account_id::text
            FROM project_sections WHERE id = $1 AND org_id = $2 FOR UPDATE`,
         [sectionId, actor.orgId]
       );
       if (existing.rows.length === 0 || existing.rows[0]!.deleted_at !== null) {
         throw new DomainError('NOT_FOUND', 'Project Section not found');
+      }
+      const sectionDecision = evaluateCreatorDeletion(
+        {
+          accountId: actor.accountId,
+          membershipId: actor.membershipId,
+          role: actor.role,
+          membershipActive: actor.membershipState === 'active',
+          organisationId: actor.orgId,
+          organisationLifecycle: 'active',
+        },
+        {
+          id: sectionId,
+          kind: 'group',
+          organisationId: actor.orgId,
+          createdByAccountId: existing.rows[0]!.created_by_account_id,
+        }
+      );
+      if (!sectionDecision.allowed) {
+        throw new DomainError('FORBIDDEN', sectionDecision.message ?? 'Only the creator, an Admin or an Owner can delete this group.');
       }
 
       // Safe Section Removal (§21): promote surviving child Subsections to top-level Sections and move direct Projects to Ungrouped.
@@ -842,13 +862,33 @@ export class ProjectsService {
         section_id: string;
         row_revision: string;
         deleted_at: string | null;
+        created_by_account_id: string | null;
       }>(
-        `SELECT id, section_id, row_revision::text, deleted_at::text
+        `SELECT id, section_id, row_revision::text, deleted_at::text, created_by_account_id::text
            FROM project_subsections WHERE id = $1 AND org_id = $2 FOR UPDATE`,
         [subsectionId, actor.orgId]
       );
       if (existing.rows.length === 0 || existing.rows[0]!.deleted_at !== null) {
         throw new DomainError('NOT_FOUND', 'Project Subsection not found');
+      }
+      const subDecision = evaluateCreatorDeletion(
+        {
+          accountId: actor.accountId,
+          membershipId: actor.membershipId,
+          role: actor.role,
+          membershipActive: actor.membershipState === 'active',
+          organisationId: actor.orgId,
+          organisationLifecycle: 'active',
+        },
+        {
+          id: subsectionId,
+          kind: 'subgroup',
+          organisationId: actor.orgId,
+          createdByAccountId: existing.rows[0]!.created_by_account_id,
+        }
+      );
+      if (!subDecision.allowed) {
+        throw new DomainError('FORBIDDEN', subDecision.message ?? 'Only the creator, an Admin or an Owner can delete this subgroup.');
       }
 
       // Product §8.3: Removing a Subsection moves its Projects into the parent Section (preserves grants!)
@@ -2275,13 +2315,32 @@ export class ProjectsService {
     await this.policy.assertProjectAction(null, auth, projectId, 'restore_project');
 
     return this.db.withTransaction(async (tx) => {
-      const currentRes = await tx.query<{ id: string; name: string; lifecycle: string }>(
-        `SELECT id, name, lifecycle FROM projects WHERE id = $1 AND org_id = $2 FOR UPDATE`,
+      const currentRes = await tx.query<{ id: string; name: string; lifecycle: string; created_by_account_id: string | null }>(
+        `SELECT id, name, lifecycle, created_by_account_id::text FROM projects WHERE id = $1 AND org_id = $2 FOR UPDATE`,
         [projectId, actor.orgId]
       );
       const current = currentRes.rows[0];
       if (!current) {
         throw new DomainError('NOT_FOUND', 'This Project no longer exists.');
+      }
+      const projDecision = evaluateCreatorDeletion(
+        {
+          accountId: actor.accountId,
+          membershipId: actor.membershipId,
+          role: actor.role,
+          membershipActive: actor.membershipState === 'active',
+          organisationId: actor.orgId,
+          organisationLifecycle: 'active',
+        },
+        {
+          id: projectId,
+          kind: 'project',
+          organisationId: actor.orgId,
+          createdByAccountId: current.created_by_account_id,
+        }
+      );
+      if (!projDecision.allowed) {
+        throw new DomainError('FORBIDDEN', projDecision.message ?? 'Only the creator, an Admin or an Owner can delete this project.');
       }
       if (current.lifecycle !== 'trashed') {
         throw new DomainError('PRECONDITION_FAILED', 'Move this Project to Trash before permanently deleting it.');

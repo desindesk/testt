@@ -124,6 +124,8 @@ export function buildAntdCssVariables(token: GlobalToken, isDark = false): Recor
     '--cw-tile-border': token.colorBorderSecondary,
     '--cw-tile-hover-border': token.colorBorder,
     '--cw-tile-fg': token.colorText,
+    '--cw-group-header-bg': isDark ? token.colorFillSecondary : '#E5E7EC',
+    '--cw-group-header-hover-bg': isDark ? token.colorFill : token.colorFillSecondary,
     // Ordered Home shortcut tile spectrum (V, I, B, G, Y, O, R) in Light mode
     '--cw-home-tile-1-bg': isDark ? token.colorFillQuaternary : COLOR_FOUNDATION.violet.tint,
     '--cw-home-tile-1-hover-bg': isDark ? token.colorFillTertiary : COLOR_FOUNDATION.violet.light,

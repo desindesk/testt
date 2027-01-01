@@ -51,7 +51,7 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({ variant, d
   const fileInput = useRef<HTMLInputElement>(null);
   const attachMenu = useRef<HTMLDivElement>(null);
   const query = text.trim();
-  const label = 'Ask or search workspace';
+  const label = 'Ask DiDi or search workspace';
   const attached = files.length + records.length > 0;
   const suggesting = listOpen && query.length > 1 && !attached && Boolean(services);
 
@@ -170,7 +170,7 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({ variant, d
           <input ref={fileInput} type="file" multiple hidden tabIndex={-1} aria-hidden="true" data-testid="composer-file-input" accept={attachments?.accept.join(',')} onChange={(event) => { fromDevice([...(event.target.files ?? [])]); event.target.value = ''; }} />
         </div>
         <Input.TextArea variant="borderless" ref={(input) => { field.current = input?.resizableTextArea?.textArea ?? null; }} rows={1} maxLength={400} className="cw-composer-input" value={text}
-          placeholder="Ask or search your workspace..." aria-label={label} aria-autocomplete="list" aria-controls={suggesting ? listId : undefined} aria-activedescendant={marked >= 0 ? `${listId}-${marked}` : undefined}
+          placeholder="Ask DiDi or search your workspace..." aria-label={label} aria-autocomplete="list" aria-controls={suggesting ? listId : undefined} aria-activedescendant={marked >= 0 ? `${listId}-${marked}` : undefined}
           onChange={(event) => { setDraft({ text: event.target.value }); setListOpen(true); }} onKeyDown={onKeyDown}
           onPaste={(event) => {
             if (!event.clipboardData.files.length) return;

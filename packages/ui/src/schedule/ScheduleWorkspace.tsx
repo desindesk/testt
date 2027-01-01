@@ -2,8 +2,8 @@ import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { PageHead, TrashButton } from '../components/PageHead';
 import { useItemDrag } from '../components/useItemDrag';
 import { formatDateTime, localDateTime } from '../components/dateTime';
-import { ChevronLeft, ChevronRight, RepeatIcon, WarningIcon } from '../components/Icons';
-import { PopoverMenu } from '../components/Overlays';
+import { BellIcon, ChevronLeft, ChevronRight, MeetingsIcon, RepeatIcon, ScheduleIcon, WarningIcon } from '../components/Icons';
+import { ContextMenu, isEditableContextTarget, PopoverMenu, triggerUniversalRefresh } from '../components/Overlays';
 import { showToast } from '../components/Toast';
 import { useRemembered } from '../components/useRemembered';
 import { ViewPanel, ViewSelect } from '../components/ViewPanel';
@@ -31,7 +31,7 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { Checkbox, Popover, Button as AntButton } from 'antd';
 import { RemindersPanel, type ReminderActions } from './RemindersPanel';
 import { ScheduleEditor, VIEWER_ZONE } from './ScheduleEditor';
-import { RecentlyDeletedDialog, ScheduleActionDialog, type PendingAction } from './ScheduleDialogs';
+import { RecentlyDeletedPage, ScheduleActionDialog, type PendingAction } from './ScheduleDialogs';
 import { dayHeading, ScheduleItemDetails } from './ScheduleItemDetails';
 import { messageOf, repeats, type ScheduleItemActions, type SchedulePeople } from './scheduleActions';
 
@@ -374,17 +374,42 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
     window.addEventListener('pointerup', drop);
     return () => window.removeEventListener('pointerup', drop);
   }, [drawn]);
-  const openNewPopover = (kind: ScheduleItemKind, date?: string, hour?: number, hours = 1) => {
+  const openNewPopover = (kind: ScheduleItemKind, date?: string, hour?: number, hours = 1, minute = 0) => {
     setErrorBanner(null);
     onOpenItem(null);
     setActiveTab('calendar');
     // The next whole hour when no slot was chosen, and never past the end of the chosen day.
-    const start = date ? `${date}T${String(hour ?? 9).padStart(2, '0')}:00` : wall(`${localDateTime(Date.now()).slice(0, 13)}:00`, 60);
+    const start = date ? `${date}T${String(hour ?? 9).padStart(2, '0')}:${String(minute).padStart(2, '0')}` : wall(`${localDateTime(Date.now()).slice(0, 13)}:00`, 60);
     setCreating({ kind, start, end: wall(start, hours * 60) });
   };
 
+  const [workspaceMenu, setWorkspaceMenu] = useState<{ x: number; y: number } | null>(null);
+  const [slotMenu, setSlotMenu] = useState<{ dateIso: string; hour?: number; minute?: number; allDay?: boolean; x: number; y: number } | null>(null);
+  const [itemMenu, setItemMenu] = useState<{ item: (typeof items)[number]; x: number; y: number } | null>(null);
+
+  if (deletedOpen) {
+    return (
+      <RecentlyDeletedPage
+        title={scope === 'project' ? 'Project Schedule Trash' : 'Schedule Trash'}
+        backLabel={scope === 'project' ? 'Project Schedule' : 'Schedule'}
+        level={scope === 'project' ? 2 : 1}
+        actions={actions}
+        onBack={() => setDeletedOpen(false)}
+      />
+    );
+  }
+
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+    <section
+      style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1 }}
+      onContextMenu={(e) => {
+        if (isEditableContextTarget(e.target)) return;
+        if (e.target instanceof Element && e.target.closest('button, a, [role="listitem"], [data-row]')) return;
+        if (!canCreate || isRestricted) return;
+        e.preventDefault();
+        setWorkspaceMenu({ x: e.clientX, y: e.clientY });
+      }}
+    >
       <PageHead level={scope === 'project' ? 2 : 1} title={scope === 'project' ? 'Project Schedule' : 'Schedule'} noteTestId={scope === 'project' ? 'project-schedule-orientation' : undefined}
         about={scope === 'project' ? 'project_project_schedule' : 'schedule'} note={scope === 'project' && activeTab === 'calendar' ? orientationSummary : null}
         tools={canCreate && !isRestricted ? (
@@ -602,14 +627,24 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                   openNewPopover('event', cell.dateIso);
                                 }
                               }}
+                              onContextMenu={(e) => {
+                                if (isEditableContextTarget(e.target)) return;
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setWorkspaceMenu(null);
+                                setItemMenu(null);
+                                setSlotMenu({ dateIso: cell.dateIso, x: e.clientX, y: e.clientY });
+                              }}
                               style={{
                                 minHeight: '104px',
                                 padding: '6px',
                                 borderRight: cIdx < 6 ? '1px solid var(--cw-border-subtle)' : 'none',
-                                background: cell.isToday
+                                background: slotMenu?.dateIso === cell.dateIso && slotMenu.hour === undefined
                                   ? 'var(--cw-selection-bg)'
-                                  : cell.isCurrentMonth
-                                    ? 'var(--cw-bg-surface)'
+                                  : cell.isToday
+                                    ? 'var(--cw-selection-bg)'
+                                    : cell.isCurrentMonth
+                                      ? 'var(--cw-bg-surface)'
                                     : 'var(--cw-bg-daylight)',
                                 display: 'flex',
                                 flexDirection: 'column',
@@ -831,6 +866,17 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                     openNewPopover('event', dayIso, hour);
                                   }
                                 }}
+                                onContextMenu={(e) => {
+                                  if (isEditableContextTarget(e.target)) return;
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  const relY = Math.max(0, Math.min(rect.height - 1, e.clientY - rect.top));
+                                  const minute = Math.floor((relY / Math.max(1, rect.height)) * 4) * 15;
+                                  setWorkspaceMenu(null);
+                                  setItemMenu(null);
+                                  setSlotMenu({ dateIso: dayIso, hour, minute, x: e.clientX, y: e.clientY });
+                                }}
                                 style={{
                                   borderLeft: '1px solid var(--cw-border-subtle)',
                                   position: 'relative',
@@ -840,6 +886,22 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                   cursor: canCreate && !isRestricted ? 'pointer' : 'default'
                                 }}
                               >
+                                {slotMenu?.dateIso === dayIso && slotMenu.hour === hour ? (
+                                  <div
+                                    aria-hidden="true"
+                                    data-testid="schedule-slot-highlight"
+                                    style={{
+                                      position: 'absolute',
+                                      insetInline: 0,
+                                      top: `${((slotMenu.minute ?? 0) / 60) * 100}%`,
+                                      height: '25%',
+                                      background: 'var(--cw-selection-bg)',
+                                      borderRadius: 3,
+                                      pointerEvents: 'none',
+                                      zIndex: 0
+                                    }}
+                                  />
+                                ) : null}
                                 {dayIso === todayIso && Number(now.slice(11, 13)) === hour ? <span className="cw-week-now" data-testid="week-now" title={now.slice(11, 16)} style={{ top: `${(Number(now.slice(14, 16)) / 60) * HOUR_PX}px` }} /> : null}
                                 {slotItems.filter((segment) => segment.lane < shownLanes(segment.lanes)).map(({ item, from, to, lane, lanes }) => (
                                   <button
@@ -850,6 +912,13 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       select(item.id);
+                                    }}
+                                    onContextMenu={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      setWorkspaceMenu(null);
+                                      setSlotMenu(null);
+                                      setItemMenu({ item, x: e.clientX, y: e.clientY });
                                     }}
                                     style={{
                                       textAlign: 'left',
@@ -933,7 +1002,77 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
         />
       ) : null}
       <ScheduleActionDialog action={pendingAction} onClose={() => setPendingAction(null)} />
-      <RecentlyDeletedDialog open={deletedOpen} actions={actions} onClose={() => setDeletedOpen(false)} />
+      <ContextMenu
+        open={Boolean(slotMenu)}
+        x={slotMenu?.x ?? 0}
+        y={slotMenu?.y ?? 0}
+        ariaLabel="Calendar slot actions"
+        onClose={() => setSlotMenu(null)}
+        items={slotMenu ? [
+          ...(canCreate && !isRestricted ? [
+            { id: 'slot-ctx-event', group: 'create', label: 'New Event', icon: <ScheduleIcon size={14} />, onSelect: () => { const s = slotMenu; setSlotMenu(null); openNewPopover('event', s.dateIso, s.hour, 1, s.minute ?? 0); } },
+            { id: 'slot-ctx-meeting', group: 'create', label: 'New Meeting', icon: <MeetingsIcon size={14} />, onSelect: () => { const s = slotMenu; setSlotMenu(null); openNewPopover('meeting', s.dateIso, s.hour, 1, s.minute ?? 0); } },
+            { id: 'slot-ctx-reminder', group: 'create', label: 'New Reminder', icon: <BellIcon size={14} />, onSelect: () => { setSlotMenu(null); openNewReminder(); } }
+          ] : []),
+          { id: 'slot-ctx-refresh', group: 'refresh', label: 'Refresh', hint: 'F5', onSelect: () => { setSlotMenu(null); triggerUniversalRefresh(); } }
+        ] : []}
+      />
+      <ContextMenu
+        open={Boolean(itemMenu)}
+        x={itemMenu?.x ?? 0}
+        y={itemMenu?.y ?? 0}
+        ariaLabel={itemMenu ? `Actions for ${itemMenu.item.title}` : 'Schedule item actions'}
+        onClose={() => setItemMenu(null)}
+        items={itemMenu ? [
+          { id: 'sched-item-open', group: 'open', label: itemMenu.item.itemKind === 'meeting' ? 'Open Meeting' : 'Open Details', onSelect: () => { const id = itemMenu.item.id; setItemMenu(null); select(id); } },
+          ...(itemMenu.item.itemKind === 'meeting' && onOpenInMeetings ? [{ id: 'sched-item-meetings', group: 'open', label: 'Open in Meetings', onSelect: () => { const id = itemMenu.item.id; setItemMenu(null); onOpenInMeetings(id); } }] : []),
+          ...(!isRestricted && itemMenu.item.permissions.canEdit ? [{ id: 'sched-item-edit', group: 'edit', label: 'Edit', onSelect: () => { const id = itemMenu.item.id; setItemMenu(null); select(id); setEditing(true); } }] : []),
+          { id: 'sched-item-board', group: 'share', label: 'Add to Board', onSelect: () => { const it = itemMenu.item; setItemMenu(null); onAddToBoard(it); } },
+          { id: 'sched-item-link', group: 'share', label: 'Copy Link', onSelect: () => { const id = itemMenu.item.id; setItemMenu(null); onCopyLink(id); } },
+          ...(!isRestricted && itemMenu.item.permissions.canDelete ? [{
+            id: 'sched-item-delete',
+            group: 'danger',
+            label: itemMenu.item.itemKind === 'meeting' ? 'Delete Meeting' : 'Delete Event',
+            danger: true,
+            onSelect: () => {
+              const it = itemMenu.item;
+              setItemMenu(null);
+              setPendingAction({
+                title: `Move “${it.title}” to Trash?`,
+                confirmLabel: 'Confirm',
+                destructive: true,
+                repeating: repeats(it),
+                kind: it.itemKind,
+                run: (deleteScope) => actions.trash(it.id, deleteScope).then(() => { if (selectedItem?.id === it.id) select(null); })
+              });
+            }
+          }] : [])
+        ] : []}
+      />
+      <ContextMenu
+        open={Boolean(workspaceMenu)}
+        x={workspaceMenu?.x ?? 0}
+        y={workspaceMenu?.y ?? 0}
+        ariaLabel={activeTab === 'reminders' ? 'Reminders workspace actions' : 'Schedule workspace actions'}
+        onClose={() => setWorkspaceMenu(null)}
+        items={activeTab === 'reminders' ? [
+          ...(canCreate && !isRestricted ? [{ id: 'rem-ctx-new', group: 'create', label: 'New Reminder', icon: <BellIcon size={14} />, onSelect: () => { setWorkspaceMenu(null); openNewReminder(); } }] : []),
+          ...(!isRestricted ? [{ id: 'rem-ctx-trash', group: 'manage', label: 'Trash', onSelect: () => { setWorkspaceMenu(null); setDeletedOpen(true); } }] : []),
+          { id: 'rem-ctx-refresh', group: 'refresh', label: 'Refresh', hint: 'F5', onSelect: () => { setWorkspaceMenu(null); triggerUniversalRefresh(); } }
+        ] : [
+          ...(canCreate && !isRestricted ? [
+            { id: 'sched-ctx-event', group: 'create', label: 'New Event', icon: <ScheduleIcon size={14} />, onSelect: () => { setWorkspaceMenu(null); openNewPopover('event'); } },
+            { id: 'sched-ctx-meeting', group: 'create', label: 'New Meeting', icon: <MeetingsIcon size={14} />, onSelect: () => { setWorkspaceMenu(null); openNewPopover('meeting'); } },
+            { id: 'sched-ctx-reminder', group: 'create', label: 'New Reminder', icon: <BellIcon size={14} />, onSelect: () => { setWorkspaceMenu(null); openNewReminder(); } }
+          ] : []),
+          { id: 'sched-ctx-today', group: 'nav', label: 'Go to Today', onSelect: () => { setWorkspaceMenu(null); setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'today', todayCursor())); } },
+          { id: 'sched-ctx-month', group: 'view', label: prefs.calendarView === 'month' ? 'Month View ✓' : 'Month View', onSelect: () => { setWorkspaceMenu(null); void onUpdatePreferences({ calendarView: 'month' }); } },
+          { id: 'sched-ctx-week', group: 'view', label: prefs.calendarView === 'week' ? 'Week View ✓' : 'Week View', onSelect: () => { setWorkspaceMenu(null); void onUpdatePreferences({ calendarView: 'week' }); } },
+          { id: 'sched-ctx-agenda', group: 'view', label: prefs.calendarView === 'agenda' ? 'Agenda View ✓' : 'Agenda View', onSelect: () => { setWorkspaceMenu(null); void onUpdatePreferences({ calendarView: 'agenda' }); } },
+          ...(!isRestricted ? [{ id: 'sched-ctx-trash', group: 'manage', label: 'Trash', onSelect: () => { setWorkspaceMenu(null); setDeletedOpen(true); } }] : []),
+          { id: 'sched-ctx-refresh', group: 'refresh', label: 'Refresh', hint: 'F5', onSelect: () => { setWorkspaceMenu(null); triggerUniversalRefresh(); } }
+        ]}
+      />
     </section>
   );
 };

@@ -8,7 +8,7 @@ import { Avatar, ChatMark } from '../chat/ChatParts';
 import { Reach } from '../contacts/ContactsWorkspace';
 import { PageHead } from '../components/PageHead';
 import { useProvideHeaderSearch } from '../shell/headerSearch';
-import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
+import { ConfirmDialog, ContextMenu, Dialog, isEditableContextTarget, PopoverMenu, triggerUniversalRefresh } from '../components/Overlays';
 import { SidePanel } from '../components/SidePanel';
 import { showToast } from '../components/Toast';
 import { useRemembered } from '../components/useRemembered';
@@ -532,8 +532,33 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
     : mainTab === 'teams' ? { label: 'Search Teams', testId: 'teams-search', value: teamsSearch, onChange: setTeamsSearch }
       : { label: 'Search Members', testId: 'members-search', value: memberSearch, onChange: setMemberSearch });
 
+  const [workspaceMenu, setWorkspaceMenu] = useState<{ x: number; y: number } | null>(null);
+
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+    <section
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', flex: 1 }}
+      onContextMenu={(event) => {
+        if (event.defaultPrevented || isEditableContextTarget(event.target)) return;
+        if (event.target instanceof Element && event.target.closest('button, a, [data-row], [role="listitem"]')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setWorkspaceMenu({ x: event.clientX, y: event.clientY });
+      }}
+    >
+      <ContextMenu
+        open={Boolean(workspaceMenu)}
+        x={workspaceMenu?.x ?? 0}
+        y={workspaceMenu?.y ?? 0}
+        ariaLabel="People workspace actions"
+        onClose={() => setWorkspaceMenu(null)}
+        items={[
+          ...(isAdminOrOwner && !isOffline ? [
+            { id: 'people-ctx-invite', group: 'create', label: 'Invite Member', onSelect: () => { setWorkspaceMenu(null); openInvite(); } },
+            ...(!isRestricted ? [{ id: 'people-ctx-team', group: 'create', label: 'New Team', onSelect: () => { setWorkspaceMenu(null); setErrorBanner(null); setNewTeamName(''); setNewTeamOpen(true); } }] : [])
+          ] : []),
+          { id: 'people-ctx-refresh', group: 'refresh', label: 'Refresh', hint: 'F5', onSelect: () => { setWorkspaceMenu(null); triggerUniversalRefresh(); } }
+        ]}
+      />
       {mainTab === 'manage' && isAdminOrOwner ? (
         <PageHead title="Manage Members" note={<>Invitations, roles and former Members. <LearnMore topic="invite_people" about="inviting people" /></>}
           tools={<Button variant="primary" data-testid="open-invite-member-btn" disabled={isOffline} onClick={openInvite}>+ Invite Member</Button>}>

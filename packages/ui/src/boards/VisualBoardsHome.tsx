@@ -12,9 +12,9 @@ import { MoveHandle } from '../components/CustomPanels';
 import { useItemDrag } from '../components/useItemDrag';
 import { Button } from '../components/Button';
 import { ListStatus, type ListLoadState } from '../components/Loading';
-import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
+import { ConfirmDialog, ContextMenu, Dialog, isEditableContextTarget, PopoverMenu, triggerUniversalRefresh } from '../components/Overlays';
 import { showToast } from '../components/Toast';
-import { BoardsIcon, DeleteIcon, LockIcon, MeetingsIcon } from '../components/Icons';
+import { ArrowLeft, BoardsIcon, DeleteIcon, LockIcon, MeetingsIcon } from '../components/Icons';
 import { changedWords } from '../components/dateTime';
 import { BoardPicture } from './BoardPicture';
 import { ContextualState } from '../components/StructureAndForms';
@@ -145,8 +145,77 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
 
   useProvideHeaderSearch({ label: 'Search Boards', testId: 'boards-search', value: query, onChange: (next) => void runSearch(next) });
 
+  const [workspaceMenu, setWorkspaceMenu] = useState<{ x: number; y: number } | null>(null);
+  const [boardCardMenu, setBoardCardMenu] = useState<{ board: VisualBoardMeta; x: number; y: number } | null>(null);
+
+  const boardMenuItems = (b: VisualBoardMeta, subBoards: VisualBoardMeta[]) => [
+    { id: 'open', label: 'Open', onSelect: () => onOpenBoard(b.id) },
+    ...(isRestricted ? [] : pinItem({ kind: 'board', id: b.id, projectId: null, label: b.name })),
+    ...subBoards.map((sb) => ({ id: sb.id, label: `Open ${sb.name}`, icon: <BoardsIcon size={14} />, onSelect: () => onOpenBoard(sb.id) })),
+    ...(!isRestricted && b.accessLevel === 'owner' ? [
+      { id: 'duplicate', label: 'Duplicate', onSelect: () => void onDuplicateBoard(b.id) },
+      { id: 'trash', label: 'Move to Trash', danger: true, icon: <DeleteIcon size={14} />, deleteShortcut: true, onSelect: () => setDeletingBoard(b) }
+    ] : [])
+  ];
+
+  if (trashOpen) {
+    return (
+      <section data-testid="boards-trash-page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', flex: 1 }}>
+        <PageHead
+          title={
+            <span className="cw-trash-heading">
+              <DeleteIcon size={20} />
+              <span>Boards Trash</span>
+              <span className="cw-section-badge">{trashed.length}</span>
+            </span>
+          }
+          note="Deleted Boards remain in Trash for 30 days before permanent deletion."
+          tools={
+            <Button variant="secondary" onClick={() => setTrashOpen(false)}>
+              <ArrowLeft size={14} /> Boards
+            </Button>
+          }
+        />
+        {trashed.length === 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '48px 16px', color: 'var(--cw-text-secondary)' }}>
+            <DeleteIcon size={24} />
+            <span style={{ fontSize: 14, fontWeight: 500 }}>Trash is empty</span>
+          </div>
+        ) : (
+          <div className="cw-person-list" role="list" aria-label="Deleted Boards">
+            {trashed.map((tb) => (
+              <div key={tb.id} role="listitem" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderBottom: '1px solid var(--cw-border-subtle)' }}>
+                <span style={{ fontSize: '13.5px', fontWeight: 500 }}>{tb.name}</span>
+                {onRestoreBoard ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      void onRestoreBoard(tb.id).then(() => setTrashed((prev) => prev.filter((x) => x.id !== tb.id)));
+                    }}
+                  >
+                    Restore
+                  </Button>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    );
+  }
+
   return (
-    <section data-testid="visual-boards-home" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+    <section
+      data-testid="visual-boards-home"
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', flex: 1 }}
+      onContextMenu={(e) => {
+        if (isEditableContextTarget(e.target)) return;
+        if (e.target instanceof Element && e.target.closest('button, a, [role="listitem"], [data-row]')) return;
+        if (isRestricted) return;
+        e.preventDefault();
+        setWorkspaceMenu({ x: e.clientX, y: e.clientY });
+      }}
+    >
       <PageHead title="Boards" about="boards"
         tools={!isRestricted ? (
           <Button variant="primary" data-testid="boards-new-btn" title={workspaceShortcutLabel('createBoard')} onClick={openNewBoard}>
@@ -209,8 +278,19 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
             const subBoards = childrenByParent.get(b.id) ?? [];
             const movable = canReorder && b.accessLevel === 'owner' && !b.parentBoardId;
             return (
-              <div key={b.id} className="cw-board-card" data-testid={`visual-board-card-${b.id}`}
-                {...(movable ? drag.target(b.id, (dragged) => (dragged[0] !== b.id ? 'move' : null), (dragged) => reorder(dragged[0]!, ownRootIds.indexOf(b.id))) : {})}>
+              <div
+                key={b.id}
+                className="cw-board-card"
+                data-testid={`visual-board-card-${b.id}`}
+                onContextMenu={(event) => {
+                  if (isEditableContextTarget(event.target)) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setWorkspaceMenu(null);
+                  setBoardCardMenu({ board: b, x: event.clientX, y: event.clientY });
+                }}
+                {...(movable ? drag.target(b.id, (dragged) => (dragged[0] !== b.id ? 'move' : null), (dragged) => reorder(dragged[0]!, ownRootIds.indexOf(b.id))) : {})}
+              >
                 {/* The whole card opens the Board. The other controls lie above this button. */}
                 <button type="button" className="cw-board-card-open" onClick={() => onOpenBoard(b.id)} aria-label={`Open ${b.name}`} />
                 <BoardPicture preview={b.preview} />
@@ -223,15 +303,7 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
                     <span>{[`${b.itemCount ?? 0} ${b.itemCount === 1 ? 'item' : 'items'}`, subBoards.length ? `${subBoards.length} ${subBoards.length === 1 ? 'Board' : 'Boards'} inside` : '', changedWords(b.updatedAt)].filter(Boolean).join(' · ')}</span>
                     {b.description ? <span className="cw-board-card-note">{b.description}</span> : null}
                   </div>
-                  <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for ${b.name}`} items={[
-                    { id: 'open', label: 'Open', onSelect: () => onOpenBoard(b.id) },
-                    ...(isRestricted ? [] : pinItem({ kind: 'board', id: b.id, projectId: null, label: b.name })),
-                    ...subBoards.map((sb) => ({ id: sb.id, label: `Open ${sb.name}`, icon: <BoardsIcon size={14} />, onSelect: () => onOpenBoard(sb.id) })),
-                    ...(!isRestricted && b.accessLevel === 'owner' ? [
-                      { id: 'duplicate', label: 'Duplicate', onSelect: () => void onDuplicateBoard(b.id) },
-                      { id: 'trash', label: 'Move to Trash', danger: true, icon: <DeleteIcon size={14} />, deleteShortcut: true, onSelect: () => setDeletingBoard(b) }
-                    ] : [])
-                  ]} />
+                  <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for ${b.name}`} items={boardMenuItems(b, subBoards)} />
                 </div>
               </div>
             );
@@ -291,31 +363,6 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
         </div>
       </Dialog>
 
-      {/* Trash Dialog */}
-      <Dialog open={trashOpen} title="Trash" onClose={() => setTrashOpen(false)}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {trashed.length === 0 ? (
-            <div style={{ fontSize: '13px', color: 'var(--cw-text-muted)' }}>Trash is empty.</div>
-          ) : (
-            trashed.map((tb) => (
-              <div key={tb.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px', borderRadius: '6px', border: '1px solid var(--cw-border-subtle)' }}>
-                <span style={{ fontSize: '13px', fontWeight: 500 }}>{tb.name}</span>
-                {onRestoreBoard ? (
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      void onRestoreBoard(tb.id).then(() => setTrashed((prev) => prev.filter((x) => x.id !== tb.id)));
-                    }}
-                  >
-                    Restore
-                  </Button>
-                ) : null}
-              </div>
-            ))
-          )}
-        </div>
-      </Dialog>
-
       <ConfirmDialog
         open={deletingBoard !== null}
         title={deletingBoard ? `Move “${deletingBoard.name}” to Trash?` : 'Move Board to Trash?'}
@@ -334,6 +381,29 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
             showToast('The Board could not be moved to Trash. Try again.');
           }
         }}
+      />
+      <ContextMenu
+        open={Boolean(boardCardMenu)}
+        x={boardCardMenu?.x ?? 0}
+        y={boardCardMenu?.y ?? 0}
+        ariaLabel={boardCardMenu ? `Actions for ${boardCardMenu.board.name}` : 'Board actions'}
+        onClose={() => setBoardCardMenu(null)}
+        items={boardCardMenu ? boardMenuItems(boardCardMenu.board, childrenByParent.get(boardCardMenu.board.id) ?? []) : []}
+      />
+      <ContextMenu
+        open={Boolean(workspaceMenu)}
+        x={workspaceMenu?.x ?? 0}
+        y={workspaceMenu?.y ?? 0}
+        ariaLabel="Boards workspace actions"
+        onClose={() => setWorkspaceMenu(null)}
+        items={[
+          ...(!isRestricted ? [
+            { id: 'boards-ctx-new', group: 'create', label: 'New Board', onSelect: () => { setWorkspaceMenu(null); openNewBoard(); } },
+            { id: 'boards-ctx-templates', group: 'create', label: 'Templates', onSelect: () => { setWorkspaceMenu(null); setTemplatesOpen(true); } }
+          ] : []),
+          ...(onLoadTrashedBoards ? [{ id: 'boards-ctx-trash', group: 'manage', label: 'Trash', onSelect: () => { setWorkspaceMenu(null); setTrashOpen(true); void onLoadTrashedBoards().then(setTrashed); } }] : []),
+          { id: 'boards-ctx-refresh', group: 'refresh', label: 'Refresh', hint: 'F5', onSelect: () => { setWorkspaceMenu(null); triggerUniversalRefresh(); } }
+        ]}
       />
     </section>
   );

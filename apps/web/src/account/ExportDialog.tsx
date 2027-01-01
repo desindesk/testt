@@ -26,7 +26,7 @@ export interface ExportTarget {
 
 const TITLES = { project: 'Export Project Data', organisation: 'Export Organisation Data', personal: 'Export My Data' };
 const INCLUDED = {
-  project: 'Project details, descriptions, covers, Sections and Subsections, file and folder references (with Stages and Progress), Tasks and comments, Notes, Documents, Meetings with agenda and minutes, Project Schedule, Boards, Project Contacts and Project Team.',
+  project: 'Project details, descriptions, covers, Groups and Subgroups, file and folder references (with Stages and Progress), Tasks and comments, Notes, Documents, Meetings with agenda and minutes, Project Schedule, Boards, Project Contacts and Project Team.',
   organisation: 'Organisation details, Members, Teams, Contacts, a list of Library files, and every Project. Private Boards, private Tasks, reminders and AI conversations of other people are left out.',
   personal: 'Your profile and preferences, pins, private Boards, reminders, and saved AI conversations. Shared records that a Board or pin points to are not copied.'
 };

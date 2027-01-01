@@ -344,7 +344,7 @@ export const ProjectSettingsView: React.FC<ProjectSettingsViewProps> = ({
       <section style={cardStyle} aria-labelledby="proj-set-structure" data-testid="project-settings-structure">
         <h3 id="proj-set-structure" style={headStyle}><SectionIcon size={16} /> Organisation and Structure</h3>
         <p style={subTextStyle}>
-          Organise where this Project appears in your Organisation's Sections and Subsections. Moving a Project between Sections never moves physical storage folders.
+          Organise where this Project appears in your Organisation's Groups and Subgroups. Moving a Project between Groups never moves physical storage folders.
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -362,7 +362,7 @@ export const ProjectSettingsView: React.FC<ProjectSettingsViewProps> = ({
           </div>
           {sectionId && sectionSubsections.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <label htmlFor="proj-set-sub" style={{ fontSize: 13, fontWeight: 500 }}>Subsection</label>
+              <label htmlFor="proj-set-sub" style={{ fontSize: 13, fontWeight: 500 }}>Subgroup</label>
               <Select
                 id="proj-set-sub"
                 disabled={!isFull || isArchived}

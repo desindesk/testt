@@ -1,3 +1,4 @@
+import { CommonTrashView } from './account/CommonTrashView';
 import { ChatDestination } from './chat/ChatDestination';
 import { ChatOrgSettingsPanel, ChatPreferences } from './chat/ChatSettingsPanels';
 import { createChatClient } from './chat/chatClient';
@@ -64,6 +65,7 @@ import {
 } from '@cwos/domain';
 import {
   AppearanceSwitcher,
+  MotionPreferenceToggle,
   AskSearchComposer,
   AppearanceMode,
   AuthEntryView,
@@ -98,6 +100,7 @@ import {
   BillingIcon,
   ConvertToProjectDialog,
   HelpIcon,
+  DeleteIcon,
   KeyboardIcon,
   MeetingsIcon,
   MyWorkProjects,
@@ -229,7 +232,7 @@ import {
   type MeetingWorkspaceData,
   applyAppearanceTheme
 } from '@cwos/ui';
-import { ApiClientError, EstablishSessionApiResponse, webApiClient, type NoteAttachmentDefault } from './api/client';
+import { ApiClientError, EstablishSessionApiResponse, apiFetch, webApiClient, type NoteAttachmentDefault } from './api/client';
 import { TasksDestination } from './tasks/TasksDestination';
 import { createTaskLocalStore } from './tasks/taskLocalStore';
 import {
@@ -4679,7 +4682,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         case 'people': return [{ label: 'People', onOpen: () => setRoute({ view: 'people' }) }, ...last(route.list === 'teams' ? 'Teams' : route.list === 'manage' ? 'Manage Members' : 'Members')];
         case 'contacts': return [{ label: 'Contacts', onOpen: () => setRoute({ view: 'contacts' }) }, { label: route.list === 'companies' ? 'Companies' : 'People', onOpen: () => setRoute({ view: 'contacts', list: route.list }) }, ...(route.item ? last((route.list === 'companies' ? selectedCompanyDetails?.company.name : selectedPersonDetails?.person.name) ?? 'Contact') : [])];
         case 'org_settings': return [{ label: 'Organisation Settings', onOpen: () => setRoute({ view: 'org_settings', tab: 'general' }) }, ...last({ general: 'Studio details', branding: 'Branding', connections: 'Storage', billing: 'Subscription & Billing', management: 'Ownership' }[route.tab])];
-        case 'profile': return [{ label: 'Settings', onOpen: () => setRoute({ view: 'profile', tab: 'preferences' }) }, ...last({ info: 'My Profile', security: 'Account & Security', preferences: 'General', notifications: 'Notifications', shortcuts: 'Keyboard shortcuts' }[route.tab])];
+        case 'profile': return [{ label: 'Settings', onOpen: () => setRoute({ view: 'profile', tab: 'preferences' }) }, ...last({ info: 'My Profile', security: 'Account & Security', preferences: 'General', notifications: 'Notifications', shortcuts: 'Keyboard shortcuts', trash: 'Trash' }[route.tab])];
         case 'notifications': return last('Notifications');
         case 'help': return [{ label: 'Help & Guides', onOpen: () => setRoute({ view: 'help' }) }];
         default: return [];
@@ -5180,7 +5183,75 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                       await refreshProjectWorkSpace(files.id);
                     }
                   };
-                } : undefined}
+                } : async () => {
+                  const pickedFiles = await new Promise<File[]>((resolve) => {
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.multiple = true;
+                    input.onchange = () => resolve(Array.from(input.files ?? []));
+                    input.oncancel = () => resolve([]);
+                    input.click();
+                  });
+                  if (!pickedFiles.length) return null;
+                  const count = pickedFiles.length;
+                  const label = count === 1
+                    ? pickedFiles[0]!.name
+                    : `${pickedFiles[0]!.name} (+${count - 1} more)`;
+                  return {
+                    locationLabel: label,
+                    count,
+                    commit: async () => {
+                      const postJson = <T,>(url: string, body: Record<string, unknown>): Promise<T> =>
+                        apiFetch<T>(url, { method: 'POST', body: JSON.stringify(body) });
+                      const { connectionId } = await postJson<{ connectionId: string }>('/v1/sources', {
+                        providerKind: 'local_fs',
+                        displayName: count === 1 ? pickedFiles[0]!.name : 'Local Files',
+                        providerAccountRef: `browser:${files.id}`,
+                        deviceId: crypto.randomUUID(),
+                        scopeOwnership: files.projectId ? 'organisation' : 'personal'
+                      });
+                      const rootIdentity = await postJson<{ physicalIdentityId: string }>('/v1/sources/identities', {
+                        providerKind: 'local_fs',
+                        osDeviceId: 'browser',
+                        osInode: crypto.randomUUID(),
+                        lastVerifiedName: count === 1 ? pickedFiles[0]!.name : 'Local Files',
+                        isDirectory: true
+                      });
+                      await postJson('/v1/sources/inclusions', {
+                        connectionId,
+                        ...(files.projectId ? { projectId: files.projectId } : {}),
+                        sectionScope: files.scope,
+                        physicalIdentityId: rootIdentity.physicalIdentityId,
+                        isFolderRoot: true,
+                        isDirectory: true,
+                        relativePath: '',
+                        parentRelativePath: ''
+                      });
+                      for (const f of pickedFiles) {
+                        const idRes = await postJson<{ physicalIdentityId: string }>('/v1/sources/identities', {
+                          providerKind: 'local_fs',
+                          osDeviceId: 'browser',
+                          osInode: crypto.randomUUID(),
+                          lastVerifiedName: f.name,
+                          isDirectory: false,
+                          sizeBytes: f.size
+                        });
+                        await postJson('/v1/sources/inclusions', {
+                          connectionId,
+                          ...(files.projectId ? { projectId: files.projectId } : {}),
+                          sectionScope: files.scope,
+                          physicalIdentityId: idRes.physicalIdentityId,
+                          isFolderRoot: false,
+                          isDirectory: false,
+                          relativePath: f.name,
+                          parentRelativePath: ''
+                        });
+                      }
+                      showToast(count === 1 ? '1 file added to your workspace.' : `${count} files added to your workspace.`);
+                      await refreshProjectWorkSpace(files.id);
+                    }
+                  };
+                }}
                 onCreateFolder={async ({
                   folderName,
                   destinationConnectionId,
@@ -5800,7 +5871,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   .deleteProjectSection(sectionId)
                   .then(() => syncWorkspaceState())
                   .catch((err) => {
-                    setProjectActionError(err instanceof Error ? err.message : 'Unable to remove Section');
+                    setProjectActionError(err instanceof Error ? err.message : 'Unable to remove Group');
                   })
               }
               onCreateSubsection={(sectionId, name) =>
@@ -5808,7 +5879,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   .createProjectSubsection(sectionId, name)
                   .then(() => syncWorkspaceState())
                   .catch((err) => {
-                    setProjectActionError(err instanceof Error ? err.message : 'Unable to create Subsection');
+                    setProjectActionError(err instanceof Error ? err.message : 'Unable to create Subgroup');
                   })
               }
               onRenameSubsection={(subsectionId, name, expectedRevision) =>
@@ -5816,7 +5887,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   .updateProjectSubsection(subsectionId, { name, expectedRevision })
                   .then(() => syncWorkspaceState())
                   .catch((err) => {
-                    setProjectActionError(err instanceof Error ? err.message : 'Unable to rename Subsection');
+                    setProjectActionError(err instanceof Error ? err.message : 'Unable to rename Subgroup');
                   })
               }
               onDeleteSubsection={(subsectionId) =>
@@ -5824,7 +5895,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   .deleteProjectSubsection(subsectionId)
                   .then(() => syncWorkspaceState())
                   .catch((err) => {
-                    setProjectActionError(err instanceof Error ? err.message : 'Unable to remove Subsection');
+                    setProjectActionError(err instanceof Error ? err.message : 'Unable to remove Subgroup');
                   })
               }
               onReorderHierarchy={(payload) =>
@@ -6109,7 +6180,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   kept={keptByProj[proj.id] ?? []}
                   onToggleKept={(item, keep) => void toggleKept(proj.id, item, keep)}
                   facts={[
-                    { label: 'Section', value: [sections.find((x) => x.id === proj.sectionId)?.name, subsections.find((x) => x.id === proj.subsectionId)?.name].filter(Boolean).join(' / ') || 'None' },
+                    { label: 'Group', value: [sections.find((x) => x.id === proj.sectionId)?.name, subsections.find((x) => x.id === proj.subsectionId)?.name].filter(Boolean).join(' / ') || 'None' },
                     { label: 'Status', value: { active: 'Active', archived: 'Archived', trashed: 'In Trash' }[proj.lifecycle ?? 'active'] },
                     { label: 'Your access', value: { full: 'Full', edit: 'Can edit', view: 'Can view' }[proj.effectiveAccess ?? 'view'] },
                     ...(workSpaceConnections.length ? [{ label: 'Storage folder', value: workSpaceConnections.map((c) => c.displayName).join(', ') }] : [])
@@ -6711,7 +6782,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 flexWrap: 'wrap'
               }}
             >
-              <h1>{{ info: 'My Profile', security: 'Account & Security', preferences: 'General', notifications: 'Notifications', shortcuts: 'Keyboard shortcuts' }[route.tab]}</h1>
+              <h1>{{ info: 'My Profile', security: 'Account & Security', preferences: 'General', notifications: 'Notifications', shortcuts: 'Keyboard shortcuts', trash: 'Trash' }[route.tab]}</h1>
             </div>
             {route.tab === 'info' ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
@@ -6887,6 +6958,23 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   </section>
                 ) : null}
               </div>
+            ) : route.tab === 'trash' ? (
+              <CommonTrashView
+                trashedProjects={projects
+                  .filter((p) => p.lifecycle === 'trashed')
+                  .map((p) => ({
+                    id: p.id,
+                    name: p.name,
+                    trashedAt: p.trashedAt ?? null,
+                    effectiveAccess: p.effectiveAccess,
+                    sectionName: sections.find((s) => s.id === p.sectionId)?.name ?? null,
+                  }))}
+                isOffline={isOffline}
+                onAfterChange={async () => {
+                  await syncWorkspaceState();
+                  await refreshPersonalBoards();
+                }}
+              />
             ) : route.tab === 'preferences' ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
                 <GuidePreferencesPanel
@@ -6902,6 +6990,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 <section className="cw-settings-card">
                   <h2>Appearance</h2>
                   <AppearanceSwitcher value={appearance} onChange={setAppearance} />
+                  <MotionPreferenceToggle />
                 </section>
                 {import.meta.env.DEV ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
@@ -7277,7 +7366,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               ? [{ label: 'Help', items: [{ id: 'help', label: 'Help & Guides', icon: <HelpIcon />, active: true, onSelect: () => setRoute({ view: 'help' }) }] }]
               : [{
                   label: 'Profile & Settings',
-                  items: ([['info', 'My Profile', <ProfileIcon key="i" />], ['security', 'Account & Security', <ShieldIcon key="i" />], ['preferences', 'General', <ProfileSettingsIcon key="i" />], ['notifications', 'Notifications', <BellIcon key="i" size={15} />], ['shortcuts', 'Keyboard shortcuts', <KeyboardIcon key="i" />]] as Array<[ProfileTab, string, React.ReactNode]>)
+                  items: ([['info', 'My Profile', <ProfileIcon key="i" />], ['security', 'Account & Security', <ShieldIcon key="i" />], ['preferences', 'General', <ProfileSettingsIcon key="i" />], ['notifications', 'Notifications', <BellIcon key="i" size={15} />], ['shortcuts', 'Keyboard shortcuts', <KeyboardIcon key="i" />], ['trash', 'Trash', <DeleteIcon key="i" size={15} />]] as Array<[ProfileTab, string, React.ReactNode]>)
                     .map(([id, label, icon]) => ({ id, label, icon, active: route.view === 'profile' && route.tab === id, onSelect: () => setRoute({ view: 'profile', tab: id }) }))
                 }]
         } : null}
@@ -7525,14 +7614,14 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               {newProjectSectionId &&
               subsections.some((sub) => sub.sectionId === newProjectSectionId) ? (
                 <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', fontWeight: 500 }}>
-                  Subsection (optional)
+                  Subgroup (optional)
                   <Select
-                    aria-label="Subsection (optional)"
+                    aria-label="Subgroup (optional)"
                     value={newProjectSubsectionId}
                     onChange={(value: string) => setNewProjectSubsectionId(value)}
                     style={{ minWidth: 120 }}
                   >
-                    <Select.Option value="">Direct in Section</Select.Option>
+                    <Select.Option value="">Direct in Group</Select.Option>
                     {subsections
                       .filter((sub) => sub.sectionId === newProjectSectionId)
                       .map((sub) => (

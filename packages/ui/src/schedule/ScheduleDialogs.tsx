@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Input, Radio } from 'antd';
 import type { RecurrenceScope, ScheduleItemKind } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { ArrowLeft, DeleteIcon } from '../components/Icons';
+import { PageHead } from '../components/PageHead';
 import { formatDate, formatDateTime } from '../components/dateTime';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
 import { Dialog } from '../components/Overlays';
@@ -109,6 +111,70 @@ export const SendReviewDialog: React.FC<{
         </div>
       </div>
     </Dialog>
+  );
+};
+
+export const RecentlyDeletedPage: React.FC<{
+  title: string;
+  backLabel: string;
+  level?: 1 | 2;
+  kind?: ScheduleItemKind;
+  actions: Pick<ScheduleItemActions, 'listDeleted' | 'restore'>;
+  onBack: () => void;
+}> = ({ title, backLabel, level = 1, kind, actions, onBack }) => {
+  const [items, setItems] = useState<DeletedScheduleItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const latest = React.useRef(actions);
+  latest.current = actions;
+  const load = React.useCallback(() => latest.current.listDeleted().then(setItems, (cause: unknown) => setError(messageOf(cause, 'Deleted items could not be loaded.'))), []);
+  useEffect(() => { setItems(null); setError(null); void load(); }, [load]);
+  const shown = items?.filter((item) => !kind || item.itemKind === kind);
+  return (
+    <section data-testid="schedule-recently-deleted" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', flex: 1 }}>
+      <PageHead
+        level={level}
+        title={
+          <span className="cw-trash-heading">
+            <DeleteIcon size={20} />
+            <span>{title}</span>
+            {shown ? <span className="cw-section-badge">{shown.length}</span> : null}
+          </span>
+        }
+        note="Items stay here for 30 days. Restoring sends nothing."
+        tools={
+          <Button variant="secondary" onClick={onBack}>
+            <ArrowLeft size={14} /> {backLabel}
+          </Button>
+        }
+      />
+      {error ? <SemanticBanner tone="error" announce title={error} /> : null}
+      {!shown && !error ? <span role="status" className="cw-quiet">Loading…</span> : null}
+      {shown?.length === 0 ? (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '48px 16px', color: 'var(--cw-text-secondary)' }}>
+          <DeleteIcon size={24} />
+          <span style={{ fontSize: 14, fontWeight: 500 }}>Trash is empty</span>
+        </div>
+      ) : null}
+      {shown && shown.length > 0 ? (
+        <div className="cw-person-list" role="list" aria-label={title}>
+          {shown.map((item) => (
+            <div key={item.id} role="listitem" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 14px', borderBottom: '1px solid var(--cw-border-subtle)' }}>
+              <span>
+                <strong>{item.title}</strong>{item.occurrenceCount > 1 ? ` · ${item.occurrenceCount} dates` : ''}
+                <br />
+                <span style={quiet}>{item.isAllDay ? formatDate(item.allDayStartDate ?? item.startsAt) : formatDateTime(item.startsAt)}{item.projectName ? ` · ${item.projectName}` : ''} · Removed on {formatDate(item.removesAt)}</span>
+              </span>
+              <Button variant="secondary" disabled={busyId !== null} aria-label={`Restore ${item.title}`} onClick={() => {
+                setBusyId(item.id);
+                setError(null);
+                actions.restore(item.id).then(load).catch((cause: unknown) => setError(messageOf(cause, 'It could not be restored.'))).finally(() => setBusyId(null));
+              }}>Restore</Button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </section>
   );
 };
 

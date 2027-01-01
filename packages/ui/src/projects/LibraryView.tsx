@@ -14,7 +14,7 @@ import {
   OpenElsewhereDialog, RenameDialog, SourcesDialog, PartlyReadNote, toastMoved, TransferDialog, type DesktopApp, type FileFailure, type FilePlace
 } from './FileParts';
 import { ChevronIcon, DeleteIcon, StorageIcon } from '../components/Icons';
-import { ConfirmDialog, ContextMenu, contextMenuKeyboardAnchor, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
+import { ConfirmDialog, ContextMenu, contextMenuKeyboardAnchor, isEditableContextTarget, runContextActionShortcut, runSelectionShortcut, triggerUniversalRefresh, type MenuItem } from '../components/Overlays';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CollisionPolicy,
@@ -137,7 +137,7 @@ export function libraryTrail(tree: LibraryTreeNode[], place: { folder?: string |
 /** A Library with one folder opens in it. A line for that folder alone would only be one more click. */
 export const onlyLibraryFolder = (tree: LibraryTreeNode[]) => (tree.length === 1 && tree[0]!.entry.isDirectory ? tree[0] : undefined);
 
-const SORTS: Array<{ id: LibrarySortOption; label: string }> = [{ id: 'name_asc', label: 'Name A to Z' }, { id: 'name_za', label: 'Name Z to A' }, { id: 'date_modified', label: 'Newest change first' }, { id: 'file_type', label: 'Kind of file' }];
+const SORTS: Array<{ id: LibrarySortOption; label: string }> = [{ id: 'name_asc', label: 'Name A to Z' }, { id: 'name_za', label: 'Name Z to A' }, { id: 'date_modified', label: 'Newest change first' }, { id: 'file_type', label: 'Type of file' }];
 
 /** Library and Project Library: the same Explorer as Files, with a description for each file and pictures in the gallery (UX items 43 to 45). */
 export const LibraryView: React.FC<LibraryViewProps> = ({
@@ -576,11 +576,35 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const menuEntry = byId(contextMenu?.entry.inclusionId);
   const details = byId(detailsId);
 
+  const [workspaceMenu, setWorkspaceMenu] = useState<{ x: number; y: number } | null>(null);
+
   return (
     <div
       data-testid={scope === 'organisation_library' ? 'org-library-view' : 'project-library-view'}
-      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', flex: 1 }}
+      onContextMenu={(event) => {
+        if (event.defaultPrevented || isEditableContextTarget(event.target)) return;
+        if (event.target instanceof Element && event.target.closest('button, a, [data-row], [role="columnheader"]')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setWorkspaceMenu({ x: event.clientX, y: event.clientY });
+      }}
     >
+      <ContextMenu
+        open={Boolean(workspaceMenu)}
+        x={workspaceMenu?.x ?? 0}
+        y={workspaceMenu?.y ?? 0}
+        ariaLabel={`${heading} workspace actions`}
+        onClose={() => setWorkspaceMenu(null)}
+        items={[
+          ...(canManageSection && !isOffline ? [
+            ...(onAddFiles ? [{ id: 'lib-ctx-add-files', group: 'create', label: 'Add Files', onSelect: () => { setWorkspaceMenu(null); onAddFiles(); } }] : []),
+            ...(onAddFolder ? [{ id: 'lib-ctx-add-folder', group: 'create', label: 'Add Folder', onSelect: () => { setWorkspaceMenu(null); onAddFolder(); } }] : []),
+            { id: 'lib-ctx-new-folder', group: 'create', label: inside ? `New Folder in ${inside.entry.displayName}` : 'New Folder', onSelect: () => { setWorkspaceMenu(null); setNewFolder({ parent: inside && isReachable(inside.entry) ? inside.entry : null }); } }
+          ] : []),
+          { id: 'lib-ctx-refresh', group: 'refresh', label: 'Refresh', hint: 'F5', onSelect: () => { setWorkspaceMenu(null); triggerUniversalRefresh(() => void onReload(false)); } }
+        ]}
+      />
       <PageHead level={scope === 'organisation_library' ? 1 : 2} title={heading} toolsLabel={`${heading} tools`}
         about={scope === 'project_library' ? 'project_project_library' : 'library'} note={!folderId && only ? <>From the folder <strong>{only.entry.displayName}</strong>.</> : null}
         tools={canManageSection ? (

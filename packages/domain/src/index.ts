@@ -3,6 +3,7 @@ export * from './types';
 export * from './errors';
 export * from './auth/prehome-routing';
 export * from './policy/policy-engine';
+export * from './policy/creator-deletion';
 export * from './offline/lease';
 export * from './billing/billing';
 export * from './file-engine/file-engine';

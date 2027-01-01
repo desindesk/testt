@@ -1,4 +1,5 @@
 import { PageHead, TrashButton } from '../components/PageHead';
+import { ContextMenu, isEditableContextTarget, triggerUniversalRefresh } from '../components/Overlays';
 import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
 import React, { useEffect, useRef, useState } from 'react';
@@ -31,7 +32,7 @@ import type { PersonChoice } from '../components/RemindWhom';
 import { RichTextEditor, RichTextView } from '../projects/RichTextEditor';
 import { ItemSupport } from '../schedule/ItemSupport';
 import { ScheduleEditor } from '../schedule/ScheduleEditor';
-import { RecentlyDeletedDialog, ReferencePickerDialog, ScheduleActionDialog, SendReviewDialog, type PendingAction } from '../schedule/ScheduleDialogs';
+import { RecentlyDeletedPage, ReferencePickerDialog, ScheduleActionDialog, SendReviewDialog, type PendingAction } from '../schedule/ScheduleDialogs';
 import { SomeoneLeft, ParticipantList, RsvpButtons, deleteScheduleItem, dayHeading, describeTime, describeWhen, startDay, linkOf, owedText, removalActions, sendLabel } from '../schedule/ScheduleItemDetails';
 import { messageOf, repeats, type ScheduleItemActions, type SchedulePeople } from '../schedule/scheduleActions';
 import { Alert, Input, Checkbox } from 'antd';
@@ -563,8 +564,32 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
       </div>
     ));
 
+  const [workspaceMenu, setWorkspaceMenu] = useState<{ x: number; y: number } | null>(null);
+
+  if (deletedOpen) {
+    return (
+      <RecentlyDeletedPage
+        title={scope === 'project' ? 'Project Meetings Trash' : 'Meetings Trash'}
+        backLabel={scope === 'project' ? 'Project Meetings' : 'Meetings'}
+        level={scope === 'project' ? 2 : 1}
+        kind="meeting"
+        actions={actions}
+        onBack={() => setDeletedOpen(false)}
+      />
+    );
+  }
+
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+    <section
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', flex: 1 }}
+      onContextMenu={(e) => {
+        if (isEditableContextTarget(e.target)) return;
+        if (e.target instanceof Element && e.target.closest('button, a, [role="listitem"], [data-row]')) return;
+        if (!canCreate || isRestricted) return;
+        e.preventDefault();
+        setWorkspaceMenu({ x: e.clientX, y: e.clientY });
+      }}
+    >
       <PageHead level={scope === 'project' ? 2 : 1} title={scope === 'project' ? 'Project Meetings' : 'Meetings'} noteTestId={scope === 'project' ? 'project-meetings-orientation' : undefined}
         about={scope === 'project' ? 'project_project_meetings' : 'meetings'} note={scope === 'project' && loadState === 'ready' ? orientationSummary : null}
         tools={canCreate && !isRestricted ? (
@@ -619,8 +644,19 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
           )}
         </section>
       ) : null}
-      <RecentlyDeletedDialog open={deletedOpen} kind="meeting" actions={actions} onClose={() => setDeletedOpen(false)} />
       {createPanel}
+      <ContextMenu
+        open={Boolean(workspaceMenu)}
+        x={workspaceMenu?.x ?? 0}
+        y={workspaceMenu?.y ?? 0}
+        ariaLabel="Meetings workspace actions"
+        onClose={() => setWorkspaceMenu(null)}
+        items={[
+          ...(canCreate && !isRestricted ? [{ id: 'meetings-ctx-new', group: 'create', label: 'New Meeting', onSelect: () => { setWorkspaceMenu(null); openNewMeeting(); } }] : []),
+          ...(!isRestricted ? [{ id: 'meetings-ctx-trash', group: 'manage', label: 'Trash', onSelect: () => { setWorkspaceMenu(null); setDeletedOpen(true); } }] : []),
+          { id: 'meetings-ctx-refresh', group: 'refresh', label: 'Refresh', hint: 'F5', onSelect: () => { setWorkspaceMenu(null); triggerUniversalRefresh(); } }
+        ]}
+      />
     </section>
   );
 };

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type { OrganisationLifecycle, OrganisationRole, PanelDefinition } from '@cwos/domain';
 import { usePanelLayout } from '../components/CustomPanels';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
+import { ContextMenu, isEditableContextTarget, triggerUniversalRefresh } from '../components/Overlays';
 import { BellIcon, DestinationIcon, EditIcon, RestoreRecordIcon } from '../components/Icons';
 import { StatusPill } from '../components/InputsAndPills';
 import { AskSearchComposer } from './AskSearchComposer';
@@ -166,6 +167,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   const { layout, editable, save } = usePanelLayout('home', shortcuts);
   const [dragId, setDragId] = useState<HomeDestination | null>(null);
   const [dragOverId, setDragOverId] = useState<HomeDestination | null>(null);
+  const [homeMenu, setHomeMenu] = useState<{ x: number; y: number } | null>(null);
   const shown = layout.order.filter((id) => !layout.hidden.includes(id)).map((id) => shortcuts.find((shortcut) => shortcut.id === id)!);
 
   const handleDropShortcut = (targetId: HomeDestination) => {
@@ -191,7 +193,26 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   const badgeText = unreadNotifications > 99 ? '99+' : String(unreadNotifications);
 
   return (
-    <main className="cw-home-stage" data-testid="home-workspace">
+    <main
+      className="cw-home-stage"
+      data-testid="home-workspace"
+      onContextMenu={(event) => {
+        if (event.defaultPrevented || isEditableContextTarget(event.target)) return;
+        event.preventDefault();
+        setHomeMenu({ x: event.clientX, y: event.clientY });
+      }}
+    >
+      <ContextMenu
+        open={Boolean(homeMenu)}
+        x={homeMenu?.x ?? 0}
+        y={homeMenu?.y ?? 0}
+        ariaLabel="Home actions"
+        onClose={() => setHomeMenu(null)}
+        items={[
+          ...(editable ? [{ id: 'home-ctx-customize', group: 'customize', label: 'Customize Home', onSelect: () => { setHomeMenu(null); setCustomizing(true); } }] : []),
+          { id: 'home-ctx-refresh', group: 'refresh', label: 'Refresh', hint: 'F5', onSelect: () => { setHomeMenu(null); triggerUniversalRefresh(); } }
+        ]}
+      />
       <div className="cw-home-account">
         <Tooltip title={notificationsOpen ? null : withShortcutHint('Notifications', 'openNotifications')}>
           <Button

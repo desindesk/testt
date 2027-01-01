@@ -191,13 +191,13 @@ export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
     <>
       {over ? <div className="cw-ai-backdrop" data-testid="ai-backdrop" aria-hidden="true" onClick={onMinimize} /> : null}
       {/* Beside a page it is a part of the page, so the page keeps its keys. */}
-      <section ref={frame} role={over ? 'dialog' : 'complementary'} aria-modal={over || undefined} aria-label="AI & Search" className={`cw-ai-window${resizing ? ' cw-ai-resizing' : ''}`} data-testid="ai-search-window" data-mode={mode}>
+      <section ref={frame} role={over ? 'dialog' : 'complementary'} aria-modal={over || undefined} aria-label="DiDi" className={`cw-ai-window${resizing ? ' cw-ai-resizing' : ''}`} data-testid="ai-search-window" data-mode={mode}>
         {mode === 'docked' && !narrow ? (
           <div
             role="separator"
             tabIndex={0}
             aria-orientation="vertical"
-            aria-label="Resize AI & Search panel"
+            aria-label="Resize DiDi panel"
             aria-valuemin={AI_MIN_WIDTH}
             aria-valuemax={AI_MAX_WIDTH}
             aria-valuenow={dockedWidth ?? 340}
@@ -237,7 +237,7 @@ export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
             ) : null}
           </div>
           {onGoHome || onGoMyWork ? (
-            <nav aria-label="Leave AI & Search">
+            <nav aria-label="Leave DiDi">
               <Button type="text" data-testid="ai-go-home" aria-label="Go to Home" title="Go to Home" onClick={onGoHome}><ArrowLeft size={13} /><span>Go to Home</span></Button>
               <Button type="text" data-testid="ai-go-my-work" aria-label="Go to My Work" title="Go to My Work" onClick={onGoMyWork}><span>Go to My Work</span><ArrowRight size={13} /></Button>
             </nav>
@@ -274,8 +274,8 @@ const SEARCH_KEY = typeof navigator !== 'undefined' && /Mac/.test(navigator.plat
 
 /** Always there at the bottom right, on every page but Home, which has the field itself. Gives way only to the open window. */
 export const AiSearchPill: React.FC<{ resume: boolean; onOpen: () => void }> = ({ resume, onOpen }) => (
-  <button type="button" className="cw-ai-pill" data-testid="ai-search-pill" aria-label={resume ? 'Ask or search, resume conversation' : 'Ask or search'} aria-keyshortcuts={SEARCH_KEY.aria} aria-haspopup="dialog" onClick={onOpen}>
+  <button type="button" className="cw-ai-pill" data-testid="ai-search-pill" aria-label={resume ? 'Ask DiDi, resume conversation' : 'Ask DiDi'} aria-keyshortcuts={SEARCH_KEY.aria} aria-haspopup="dialog" onClick={onOpen}>
     {/* The sign itself: Ant Design has no sparkle, and the app draws no icons of its own. */}
-    <span className="cw-ai-pill-sign" aria-hidden="true">✧</span><span>Ask or search</span><kbd>{SEARCH_KEY.text}</kbd>
+    <span className="cw-ai-pill-sign" aria-hidden="true">✧</span><span>Ask DiDi</span>
   </button>
 );

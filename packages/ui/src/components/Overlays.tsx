@@ -3,7 +3,7 @@ import { useMenuDismissal, useTemporaryOverlay } from './useTemporaryOverlay';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button as AntButton, Input, Menu as AntMenu, Modal, Tooltip, Typography, type MenuProps } from 'antd';
 import { Button } from './Button';
-import { ChevronDown, More } from './Icons';
+import { ChevronDown, ChevronUp, More } from './Icons';
 import { inferActionIcon } from './actionIcon';
 import { useLeaveGuard } from './SidePanel';
 
@@ -73,7 +73,7 @@ function toAntItems(items: MenuItem[], inlineAfter?: { id: string; content: Reac
     result.push({
       key: item.id,
       label: item.note ? <span className="cw-menu-noted">{item.label}<small>{item.note}</small></span> : item.label,
-      icon: item.icon,
+      icon: item.icon ?? inferActionIcon(item, 15),
       danger: item.danger,
       disabled: item.disabled,
       extra: hint ? <kbd aria-hidden="true" className="cw-menu-kbd">{hint}</kbd> : undefined,
@@ -87,9 +87,65 @@ function toAntItems(items: MenuItem[], inlineAfter?: { id: string; content: Reac
   return result;
 }
 
-const MORE_ITEMS = 'more-items';
+export const MORE_ITEMS = 'more-items';
+const LESS_ITEMS = 'less-items';
 
-/** The official Ant Design Menu used inside every shared menu surface. */
+/**
+ * Returns true when a right-click target is inside a text-editing control
+ * (input, textarea, contenteditable) or an active text selection, so native
+ * Cut/Copy/Paste/Select All menus are never hijacked by workspace menus.
+ */
+export function isEditableContextTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (target.closest('input, textarea, [contenteditable="true"], [contenteditable=""]')) return true;
+  const sel = typeof window !== 'undefined' ? window.getSelection() : null;
+  if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return true;
+  return false;
+}
+
+/** Triggers the existing global header Refresh button so right-click Refresh reuses the one universal refresh handler. */
+export function triggerUniversalRefresh(fallback?: () => void): void {
+  if (typeof document !== 'undefined') {
+    const btn = document.querySelector<HTMLButtonElement>('button[data-testid="page-refresh"]');
+    if (btn && !btn.disabled) {
+      btn.click();
+      return;
+    }
+  }
+  fallback?.();
+}
+
+function isPermanentDeleteItem(item: MenuItem): boolean {
+  if (item.id === 'delete-storage' || item.id === 'permanent-delete' || item.id === 'permanently-delete') return true;
+  return /permanently delete|delete from storage/i.test(item.label);
+}
+
+/**
+ * Canonical top quick-action toolbar order:
+ * Pin -> Share -> Rename -> Remove -> Cut -> Copy
+ * Permanently Delete is NEVER placed in the top toolbar.
+ */
+function quickActionSpec(item: MenuItem): { order: number; label: string; danger?: boolean } | null {
+  if (isPermanentDeleteItem(item)) return null;
+  if (item.id === 'pin-toggle' || item.id === 'pin') return { order: 1, label: item.label === 'Unpin' ? 'Unpin' : 'Pin' };
+  if (item.id === 'copy-link' || item.id === 'share') return { order: 2, label: 'Share' };
+  if (item.id === 'rename') return { order: 3, label: 'Rename' };
+  if (
+    item.id === 'remove-ref' ||
+    item.id === 'remove' ||
+    item.id === 'remove-from-section' ||
+    item.id === 'remove-from-board' ||
+    item.id === 'disconnect-folder' ||
+    item.deleteShortcut
+  ) {
+    return { order: 4, label: 'Remove', danger: true };
+  }
+  if (item.clipboardShortcut === 'X' || item.id === 'cut') return { order: 5, label: 'Cut' };
+  if (item.clipboardShortcut === 'C' || item.id === 'copy') return { order: 6, label: 'Copy' };
+  return null;
+}
+
+/** The official Ant Design Menu used inside every shared menu surface, with the universal quick-action toolbar and expandable More / Show less section. */
 const SharedMenu: React.FC<{
   ariaLabel?: string;
   /** `group` when the menu sits inside a larger role="menu" surface that also holds other entries. */
@@ -102,16 +158,69 @@ const SharedMenu: React.FC<{
 }> = ({ ariaLabel, role = 'menu', items, inlineAfter, onChoose, onGrow }) => {
   const [all, setAll] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const often = items.filter((item) => !item.seldom);
-  // One or two hidden items are not worth a further step.
-  const folded = !all && items.length - often.length > 2;
+
+  const quickItems = items
+    .map((item) => ({ item, spec: quickActionSpec(item) }))
+    .filter((entry): entry is { item: MenuItem; spec: NonNullable<ReturnType<typeof quickActionSpec>> } => entry.spec !== null)
+    .sort((a, b) => a.spec.order - b.spec.order);
+
+  const useQuickBar = quickItems.length >= 2;
+  const quickIds = new Set(useQuickBar ? quickItems.map((e) => e.item.id) : []);
+  const listItems = useQuickBar ? items.filter((item) => !quickIds.has(item.id)) : items;
+
+  const permanentDeletes = listItems
+    .filter(isPermanentDeleteItem)
+    .map((item) => ({ ...item, group: '__permanent_delete__', danger: true, seldom: true }));
+  const regularListItems = listItems.filter((item) => !isPermanentDeleteItem(item));
+
+  const often = regularListItems.filter((item) => !item.seldom);
+  const secondary = [...regularListItems.filter((item) => item.seldom), ...permanentDeletes];
+  const hasMore = secondary.length > 0;
+  const folded = !all && hasMore;
+
   useLayoutEffect(() => {
-    if (!all) return;
     onGrow?.();
-    box.current?.querySelectorAll<HTMLElement>(ITEM_SELECTOR)[often.length]?.focus({ preventScroll: true });
+    if (all) {
+      box.current?.querySelectorAll<HTMLElement>(ITEM_SELECTOR)[often.length]?.focus({ preventScroll: true });
+    }
   }, [all]);
+
+  const renderedItems: MenuItem[] = folded
+    ? [...often, { id: MORE_ITEMS, group: MORE_ITEMS, label: 'More…', icon: <ChevronDown size={14} />, onSelect: () => undefined }]
+    : hasMore
+      ? [
+          ...often,
+          ...regularListItems.filter((item) => item.seldom),
+          { id: LESS_ITEMS, group: LESS_ITEMS, label: 'Show less', icon: <ChevronUp size={14} />, onSelect: () => undefined },
+          ...permanentDeletes
+        ]
+      : listItems;
+
   return (
     <div ref={box}>
+      {useQuickBar ? (
+        <div className="cw-menu-quick-bar" role="group" aria-label="Quick actions" data-testid="context-quick-bar">
+          {quickItems.map(({ item, spec }) => {
+            const hint = shortcutHint(item);
+            const isDanger = Boolean(item.danger || spec.danger);
+            return (
+              <Tooltip key={item.id} title={hint ? `${item.label} (${hint})` : item.label}>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={`cw-menu-quick-btn${isDanger ? ' cw-menu-quick-btn--danger' : ''}`}
+                  disabled={item.disabled}
+                  data-testid={item.testId ?? `quick-action-${item.id}`}
+                  onClick={() => { if (!item.disabled) onChoose(item); }}
+                >
+                  <span className="cw-menu-quick-icon" aria-hidden="true">{item.icon ?? inferActionIcon({ ...item, danger: isDanger }, 16)}</span>
+                  <span className="cw-menu-quick-label">{spec.label}</span>
+                </button>
+              </Tooltip>
+            );
+          })}
+        </div>
+      ) : null}
       <AntMenu
         role={role}
         aria-label={ariaLabel}
@@ -119,10 +228,11 @@ const SharedMenu: React.FC<{
         selectable={false}
         className="cw-shared-menu"
         style={{ borderInlineEnd: 0, background: 'transparent' }}
-        items={toAntItems(folded ? [...often, { id: MORE_ITEMS, group: MORE_ITEMS, label: 'More…', icon: <More size={14} />, onSelect: () => undefined }] : all ? [...often, ...items.filter((item) => item.seldom)] : items, inlineAfter)}
+        items={toAntItems(renderedItems, inlineAfter)}
         onClick={({ key }) => {
           if (key === MORE_ITEMS) { setAll(true); return; }
-          const item = items.find((candidate) => candidate.id === key);
+          if (key === LESS_ITEMS) { setAll(false); return; }
+          const item = listItems.find((candidate) => candidate.id === key);
           if (item && !item.disabled) onChoose(item);
         }}
       />
@@ -357,8 +467,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ open, x, y, ariaLabel,
     if (!visible || !menu) return;
     place(menu);
     if (!menu.contains(document.activeElement)) {
-      const firstItem = menu.querySelector<HTMLElement>(ITEM_SELECTOR) ?? menu.querySelector<HTMLElement>(ENTRY_SELECTOR);
-      (firstItem ?? menu).focus({ preventScroll: true });
+      menu.focus({ preventScroll: true });
     }
   }, [visible, x, y, items]);
 

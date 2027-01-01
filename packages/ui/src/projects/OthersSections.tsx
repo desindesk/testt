@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Collapse, Input, Select, type CollapseProps } from 'antd';
 import { Button } from '../components/Button';
+import { InlineRenameInput } from '../components/InlineRenameInput';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -183,7 +184,7 @@ export const OthersSectionsPanel: React.FC<OthersSectionsPanelProps> = ({
           ? [{
               id: 'add-sub',
               group: 'create',
-              label: 'Add Subsection',
+              label: 'Add Subgroup',
               icon: <PlusIcon size={14} />,
               onSelect: () => { setSubName(''); setAddingSubFor(sec); }
             }]
@@ -209,14 +210,14 @@ export const OthersSectionsPanel: React.FC<OthersSectionsPanelProps> = ({
               {
                 id: 'rename',
                 group: 'edit',
-                label: 'Rename Section',
+                label: 'Rename Group',
                 icon: <EditIcon size={14} />,
                 onSelect: () => { setRenameValue(sec.name); setRenaming(sec); }
               },
               {
                 id: 'remove',
                 group: 'delete',
-                label: 'Remove Section',
+                label: 'Remove Group',
                 icon: <DeleteIcon size={14} />,
                 danger: true,
                 onSelect: () => setRemoving(sec)
@@ -235,7 +236,20 @@ export const OthersSectionsPanel: React.FC<OthersSectionsPanelProps> = ({
             data-section-depth={depth}
           >
             <div className="cw-project-main">
-              <span className="cw-group-name">{sec.name}</span>
+              {renaming?.id === sec.id ? (
+                <InlineRenameInput
+                  value={sec.name}
+                  ariaLabel={`Rename ${sec.name}`}
+                  onCommit={(nextName) => {
+                    onRenameSection(sec.id, nextName);
+                    setRenaming(null);
+                  }}
+                  onCancel={() => setRenaming(null)}
+                />
+              ) : (
+                <span className="cw-group-name">{sec.name}</span>
+              )}
+              {depth > 1 ? <span className="cw-subgroup-tag">Subgroup</span> : null}
               <span className="cw-section-badge">
                 {count} {count === 1 ? 'item' : 'items'}
               </span>
@@ -246,7 +260,7 @@ export const OthersSectionsPanel: React.FC<OthersSectionsPanelProps> = ({
                   triggerLabel={<More size={14} />}
                   triggerVariant="ghost"
                   inRow
-                  ariaLabel={`Section actions for ${sec.name}`}
+                  ariaLabel={`Group actions for ${sec.name}`}
                   items={menuItems}
                 />
               </div>
@@ -259,7 +273,7 @@ export const OthersSectionsPanel: React.FC<OthersSectionsPanelProps> = ({
             {directContent}
             {childSections}
             {!directContent && !childSections ? (
-              <p className="cw-collapse-empty">No files or folders in this Section yet. Use an item’s menu to move it here.</p>
+              <p className="cw-collapse-empty">No files or folders in this Group yet. Use an item’s menu to move it here.</p>
             ) : null}
           </div>
         )
@@ -287,7 +301,7 @@ export const OthersSectionsPanel: React.FC<OthersSectionsPanelProps> = ({
 
       <Dialog
         open={addingSubFor !== null}
-        title={addingSubFor ? `Add Subsection in “${addingSubFor.name}”` : 'Add Subsection'}
+        title={addingSubFor ? `Add Subgroup in “${addingSubFor.name}”` : 'Add Subgroup'}
         onClose={() => setAddingSubFor(null)}
       >
         <form
@@ -300,10 +314,10 @@ export const OthersSectionsPanel: React.FC<OthersSectionsPanelProps> = ({
           }}
         >
           <label className="cw-field">
-            <span>Subsection name</span>
+            <span>Subgroup name</span>
             <Input
               autoFocus
-              aria-label="Subsection name"
+              aria-label="Subgroup name"
               data-testid="others-subsection-name-input"
               maxLength={120}
               value={subName}
@@ -313,39 +327,8 @@ export const OthersSectionsPanel: React.FC<OthersSectionsPanelProps> = ({
           <div className="cw-dialog-actions">
             <Button type="button" onClick={() => setAddingSubFor(null)}>Cancel</Button>
             <Button type="submit" variant="primary" data-testid="others-subsection-create-btn" disabled={!subName.trim()}>
-              Add Subsection
+              Add Subgroup
             </Button>
-          </div>
-        </form>
-      </Dialog>
-
-      <Dialog
-        open={renaming !== null}
-        title="Rename Section"
-        onClose={() => setRenaming(null)}
-      >
-        <form
-          style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!renaming || !renameValue.trim()) return;
-            onRenameSection(renaming.id, renameValue.trim());
-            setRenaming(null);
-          }}
-        >
-          <label className="cw-field">
-            <span>Section name</span>
-            <Input
-              autoFocus
-              aria-label="Section name"
-              maxLength={120}
-              value={renameValue}
-              onChange={(e) => setRenameValue(e.target.value)}
-            />
-          </label>
-          <div className="cw-dialog-actions">
-            <Button type="button" onClick={() => setRenaming(null)}>Cancel</Button>
-            <Button type="submit" variant="primary" disabled={!renameValue.trim()}>Save</Button>
           </div>
         </form>
       </Dialog>
@@ -353,7 +336,7 @@ export const OthersSectionsPanel: React.FC<OthersSectionsPanelProps> = ({
       <ConfirmDialog
         open={removing !== null}
         destructive
-        title={removing ? `Remove “${removing.name}” Section?` : 'Remove Section?'}
+        title={removing ? `Remove “${removing.name}” Group?` : 'Remove Group?'}
         consequence="The Section will be removed. Its files and folders will remain available in their original storage."
         onCancel={() => setRemoving(null)}
         onConfirm={() => {

@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Button as AntButton, Segmented, Select, Tooltip } from 'antd';
+import { Button as AntButton, Radio, Select, Tooltip } from 'antd';
 import { Button } from '../components/Button';
-import { SortAscIcon, SortDescIcon } from '../components/Icons';
+import { ChevronRight, More, SortAscIcon, SortDescIcon } from '../components/Icons';
 import { TextField } from '../components/InputsAndPills';
 import { ListStatus, type ListLoadState } from '../components/Loading';
-import { Dialog } from '../components/Overlays';
+import { ContextMenu, Dialog, isEditableContextTarget, PopoverMenu, triggerUniversalRefresh } from '../components/Overlays';
 import { ViewChoice, ViewPanel } from '../components/ViewPanel';
 import { LayoutChoice, ShowChoice } from '../explorer/Explorer';
 import { ProjectMark } from '../explorer/ProjectMark';
@@ -22,12 +22,21 @@ export type MyWorkPart = 'Projects' | 'Others' | 'All';
 /** The three views of My Work, on each of its pages. */
 export const MyWorkSwitch: React.FC<{ value: MyWorkPart; onChange: (part: MyWorkPart) => void }> = ({ value, onChange }) => (
   <div className="cw-mywork-switch" data-testid="mywork-switch">
-    <Segmented<MyWorkPart> block aria-label="My Work" options={([['Projects', 'projects'], ['Others', 'others'], ['All', 'all']] as const).map(([part, about]) => ({ value: part, label: <AboutLabel id={about}>{part}</AboutLabel> }))} value={value} onChange={onChange} />
+    <Radio.Group
+      aria-label="My Work"
+      optionType="button"
+      value={value}
+      onChange={(e) => onChange(e.target.value as MyWorkPart)}
+      options={([['Projects', 'projects'], ['Others', 'others'], ['All', 'all']] as const).map(([part, about]) => ({
+        value: part,
+        label: <AboutLabel id={about}>{part}</AboutLabel>
+      }))}
+    />
   </div>
 );
 
-/** So many Projects stand above the files. The rest is one click away. */
-const CARDS = 8;
+/** Maximum active Projects previewed at the top of My Work → All (Option 04). */
+const PREVIEW_LIMIT = 5;
 const names = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
 /**
@@ -48,6 +57,8 @@ export const MyWorkProjects: React.FC<{
   onReload?: () => void;
 }> = ({ projects, loadState, recentProjectIds = [], facts, view, onChangeView, onOpen, onShowAll, onNewProject, onNewGroup, onReload }) => {
   const wanted = useHeaderSearch()?.value.trim().toLowerCase() ?? '';
+  const [workspaceMenu, setWorkspaceMenu] = useState<{ x: number; y: number } | null>(null);
+  const [projectRowMenu, setProjectRowMenu] = useState<{ project: ProjectBrowserItem; x: number; y: number } | null>(null);
   const viewMode = view?.viewMode ?? 'details';
   const showDescription = Boolean(view?.showDescription);
   const showStorage = Boolean(view?.showStorage);
@@ -73,7 +84,30 @@ export const MyWorkProjects: React.FC<{
     return sortProjects(filtered, 'name', sortDirection, facts);
   }, [projects, wanted, view?.sortBy, sortDirection, facts, recentProjectIds]);
 
-  const shown = wanted ? listed : listed.slice(0, CARDS);
+  const shown = wanted ? listed : listed.slice(0, PREVIEW_LIMIT);
+  const remainingCount = wanted ? 0 : Math.max(0, listed.length - PREVIEW_LIMIT);
+
+  const continuationRow = remainingCount > 0 ? (
+    <button
+      type="button"
+      className="cw-mywork-continuation-row"
+      data-testid="mywork-projects-continuation"
+      onClick={onShowAll}
+      aria-label={`View ${remainingCount} more ${remainingCount === 1 ? 'project' : 'projects'} in Projects`}
+    >
+      <span className="cw-mywork-continuation-left">
+        <span className="cw-mywork-continuation-icon" aria-hidden="true">
+          <More size={15} />
+        </span>
+        <span>
+          {remainingCount} more {remainingCount === 1 ? 'project' : 'projects'}
+        </span>
+      </span>
+      <span className="cw-mywork-continuation-chevron" aria-hidden="true">
+        <ChevronRight size={13} />
+      </span>
+    </button>
+  ) : null;
 
   const renderStorage = (project: ProjectBrowserItem, size: number) => {
     const kinds = facts?.get(project.id)?.storage ?? [];
@@ -88,7 +122,18 @@ export const MyWorkProjects: React.FC<{
   };
 
   return (
-    <section aria-label="Projects" data-testid="mywork-projects" data-view-mode={isList ? 'list' : 'gallery'} className="cw-mywork-section">
+    <section
+      aria-label="Projects"
+      data-testid="mywork-projects"
+      data-view-mode={isList ? 'list' : 'gallery'}
+      className="cw-mywork-section"
+      onContextMenu={(e) => {
+        if (isEditableContextTarget(e.target)) return;
+        if (e.target instanceof Element && e.target.closest('button, a, [role="listitem"]')) return;
+        e.preventDefault();
+        setWorkspaceMenu({ x: e.clientX, y: e.clientY });
+      }}
+    >
       <div className="cw-mywork-section-head" data-testid="mywork-projects-header">
         <div className="cw-mywork-section-title">
           <h2>Projects</h2>
@@ -146,71 +191,124 @@ export const MyWorkProjects: React.FC<{
               ]}
             />
           </ViewPanel>
+          {onNewGroup || onReload ? (
+            <PopoverMenu
+              triggerLabel="⋯"
+              triggerTestId="mywork-projects-more"
+              ariaLabel="More Projects actions"
+              menuWidth={220}
+              items={[
+                ...(onNewGroup ? [{ id: 'manage-groups', label: 'Manage Groups', onSelect: onNewGroup }] : []),
+                ...(onReload ? [{ id: 'refresh-projects', label: 'Refresh Projects', onSelect: onReload }] : [])
+              ]}
+            />
+          ) : null}
         </div>
       </div>
       {!projects.length && loadState !== 'ready' ? (
         <ListStatus state={loadState} label="Projects" rowHeight={64} onRetry={onReload} />
       ) : shown.length ? (
         isList ? (
-          <div className="cw-project-list" role="list" data-testid="mywork-projects-list">
-            {shown.map((project) => {
-              const desc = showDescription ? project.description || undefined : undefined;
-              const storage = showStorage ? renderStorage(project, 13) : null;
-              return (
-                <button
-                  key={project.id}
-                  type="button"
-                  role="listitem"
-                  className="cw-project-row cw-mywork-project-row"
-                  data-testid={`mywork-project-${project.id}`}
-                  title={project.name}
-                  onClick={() => onOpen(project.id)}
-                >
-                  <div className="cw-project-main">
-                    <ProjectMark name={project.name} url={project.thumbnailUrl} />
-                    <span className="cw-project-names">
-                      <span className="cw-project-title">{project.name}</span>
-                      {desc ? (
-                        <Tooltip title={desc.length > 80 ? desc : undefined}>
-                          <span className="cw-project-desc" data-testid={`mywork-project-desc-${project.id}`}>{desc}</span>
-                        </Tooltip>
-                      ) : null}
-                    </span>
-                  </div>
-                  {storage ? <div className="cw-project-storage">{storage}</div> : null}
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <ul className="cw-mywork-cards" data-testid="mywork-projects-gallery">
-            {shown.map((project) => {
-              const desc = showDescription ? project.description || undefined : undefined;
-              const storage = showStorage ? renderStorage(project, 12) : null;
-              return (
-                <li key={project.id}>
-                  <AntButton
-                    block
-                    className={`cw-mywork-card${desc || storage ? ' cw-mywork-card-rich' : ''}`}
+          <div className="cw-mywork-projects-frame" data-testid="mywork-projects-frame">
+            <div className="cw-project-list cw-mywork-projects-scroll" role="list" data-testid="mywork-projects-list">
+              {shown.map((project) => {
+                const desc = showDescription ? project.description || undefined : undefined;
+                const storage = showStorage ? renderStorage(project, 13) : null;
+                return (
+                  <button
+                    key={project.id}
+                    type="button"
+                    role="listitem"
+                    className="cw-project-row cw-mywork-project-row"
                     data-testid={`mywork-project-${project.id}`}
                     title={project.name}
                     onClick={() => onOpen(project.id)}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setWorkspaceMenu(null);
+                      setProjectRowMenu({ project, x: event.clientX, y: event.clientY });
+                    }}
                   >
-                    <ProjectMark name={project.name} url={project.thumbnailUrl} />
-                    <span className="cw-mywork-card-body">
-                      <strong className="cw-project-title">{project.name}</strong>
-                      {desc ? <span className="cw-project-desc" data-testid={`mywork-project-desc-${project.id}`}>{desc}</span> : null}
-                      {storage}
-                    </span>
-                  </AntButton>
-                </li>
-              );
-            })}
-          </ul>
+                    <div className="cw-project-main">
+                      <ProjectMark name={project.name} url={project.thumbnailUrl} />
+                      <span className="cw-project-names">
+                        <span className="cw-project-title">{project.name}</span>
+                        {desc ? (
+                          <Tooltip title={desc.length > 80 ? desc : undefined}>
+                            <span className="cw-project-desc" data-testid={`mywork-project-desc-${project.id}`}>{desc}</span>
+                          </Tooltip>
+                        ) : null}
+                      </span>
+                    </div>
+                    {storage ? <div className="cw-project-storage">{storage}</div> : null}
+                  </button>
+                );
+              })}
+            </div>
+            {continuationRow}
+          </div>
+        ) : (
+          <div className="cw-mywork-projects-frame" data-testid="mywork-projects-frame">
+            <ul className="cw-mywork-cards cw-mywork-projects-scroll" data-testid="mywork-projects-gallery">
+              {shown.map((project) => {
+                const desc = showDescription ? project.description || undefined : undefined;
+                const storage = showStorage ? renderStorage(project, 12) : null;
+                return (
+                  <li key={project.id}>
+                    <AntButton
+                      block
+                      className={`cw-mywork-card${desc || storage ? ' cw-mywork-card-rich' : ''}`}
+                      data-testid={`mywork-project-${project.id}`}
+                      title={project.name}
+                      onClick={() => onOpen(project.id)}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setWorkspaceMenu(null);
+                        setProjectRowMenu({ project, x: event.clientX, y: event.clientY });
+                      }}
+                    >
+                      <ProjectMark name={project.name} url={project.thumbnailUrl} />
+                      <span className="cw-mywork-card-body">
+                        <strong className="cw-project-title">{project.name}</strong>
+                        {desc ? <span className="cw-project-desc" data-testid={`mywork-project-desc-${project.id}`}>{desc}</span> : null}
+                        {storage}
+                      </span>
+                    </AntButton>
+                  </li>
+                );
+              })}
+            </ul>
+            {continuationRow}
+          </div>
         )
       ) : (
         <p className="cw-note">{wanted ? 'No Project matches.' : 'No active Projects yet.'}</p>
       )}
+      <ContextMenu
+        open={Boolean(projectRowMenu)}
+        x={projectRowMenu?.x ?? 0}
+        y={projectRowMenu?.y ?? 0}
+        ariaLabel={projectRowMenu ? `Actions for ${projectRowMenu.project.name}` : 'Project actions'}
+        onClose={() => setProjectRowMenu(null)}
+        items={projectRowMenu ? [
+          { id: 'open', group: 'open', label: 'Open', hint: 'Enter', onSelect: () => { const id = projectRowMenu.project.id; setProjectRowMenu(null); onOpen(id); } },
+          { id: 'open-all', group: 'nav', label: 'Open in Projects', onSelect: () => { setProjectRowMenu(null); onShowAll(); } }
+        ] : []}
+      />
+      <ContextMenu
+        open={Boolean(workspaceMenu)}
+        x={workspaceMenu?.x ?? 0}
+        y={workspaceMenu?.y ?? 0}
+        ariaLabel="Projects workspace actions"
+        onClose={() => setWorkspaceMenu(null)}
+        items={[
+          ...(onNewProject ? [{ id: 'mw-ctx-new-project', group: 'create', label: 'New Project', onSelect: () => { setWorkspaceMenu(null); onNewProject(); } }] : []),
+          ...(onNewGroup ? [{ id: 'mw-ctx-new-group', group: 'create', label: 'New Group', onSelect: () => { setWorkspaceMenu(null); onNewGroup(); } }] : []),
+          { id: 'mw-ctx-refresh', group: 'refresh', label: 'Refresh', hint: 'F5', onSelect: () => { setWorkspaceMenu(null); triggerUniversalRefresh(onReload); } }
+        ]}
+      />
     </section>
   );
 };
@@ -269,8 +367,8 @@ export const ConvertToProjectDialog: React.FC<{
           </div>
         ) : null}
         {inSection.length ? (
-          <div className="cw-field"><span>Subsection (optional)</span>
-            <Select aria-label="Subsection (optional)" disabled={made} value={subsectionId} onChange={setSubsectionId} options={[{ value: '', label: 'Direct in Section' }, ...inSection.map((sub) => ({ value: sub.id, label: sub.name }))]} />
+          <div className="cw-field"><span>Subgroup (optional)</span>
+            <Select aria-label="Subgroup (optional)" disabled={made} value={subsectionId} onChange={setSubsectionId} options={[{ value: '', label: 'Direct in Group' }, ...inSection.map((sub) => ({ value: sub.id, label: sub.name }))]} />
           </div>
         ) : null}
         <p className="cw-note">Nothing is moved or copied. The files stay where they are and still show in Others. People you add to this Project, and Admins and Owners, see their names{folders ? ' and everything inside the folders' : ''}.</p>
